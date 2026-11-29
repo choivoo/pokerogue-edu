@@ -39,7 +39,7 @@ export class EnemyCommandPhase extends FieldPhase {
     const trainer = battle.trainer;
 
     if (
-      battle.double
+      battle.enemyDouble
       && enemyPokemon.hasAbility(AbilityId.COMMANDER)
       && enemyPokemon.getAlly()?.getTag(BattlerTagType.COMMANDED)
     ) {

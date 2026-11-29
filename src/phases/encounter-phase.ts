@@ -141,7 +141,7 @@ export class EncounterPhase extends BattlePhase {
         }
       }
       const enemyPokemon = globalScene.getEnemyParty()[e];
-      if (e < (battle.double ? 2 : 1)) {
+      if (e < (battle.enemyDouble ? 2 : 1)) {
         enemyPokemon.setX(-66 + enemyPokemon.getFieldPositionOffset()[0]);
         enemyPokemon.fieldSetup(true);
       }
@@ -248,7 +248,7 @@ export class EncounterPhase extends BattlePhase {
         if (battle.isBattleMysteryEncounter()) {
           return false;
         }
-        if (e < (battle.double ? 2 : 1)) {
+        if (e < (battle.enemyDouble ? 2 : 1)) {
           if (battle.battleType === BattleType.WILD) {
             for (const pokemon of globalScene.getField()) {
               applyAbAttrs("PreSummonAbAttr", { pokemon });
@@ -264,7 +264,7 @@ export class EncounterPhase extends BattlePhase {
             enemyPokemon.setVisible(false);
             globalScene.currentBattle.trainer?.tint(0, 0.5);
           }
-          if (battle.double) {
+          if (battle.enemyDouble) {
             enemyPokemon.setFieldPosition(e ? FieldPosition.RIGHT : FieldPosition.LEFT);
           }
         }
@@ -392,7 +392,7 @@ export class EncounterPhase extends BattlePhase {
     }
 
     if (globalScene.currentBattle.battleType === BattleType.TRAINER) {
-      if (globalScene.currentBattle.double) {
+      if (globalScene.currentBattle.enemyDouble) {
         return i18next.t("battle:trainerAppearedDouble", {
           trainerName: globalScene.currentBattle.trainer?.getName(TrainerSlot.NONE, true),
         });
@@ -446,7 +446,7 @@ export class EncounterPhase extends BattlePhase {
           this.hideEnemyTrainer();
           const availablePartyMembers = globalScene.getEnemyParty().filter(p => !p.isFainted()).length;
           globalScene.phaseManager.unshiftNew("SummonPhase", 0, false);
-          if (globalScene.currentBattle.double && availablePartyMembers > 1) {
+          if (globalScene.currentBattle.enemyDouble && availablePartyMembers > 1) {
             globalScene.phaseManager.unshiftNew("SummonPhase", 1, false);
           }
           this.end();

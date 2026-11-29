@@ -136,7 +136,10 @@ export class SummonPhase extends PartyMemberPokemonPhase {
     } else {
       const availablePartyMembers = this.getParty().filter(p => p.isAllowedInBattle()).length;
       pokemon.setFieldPosition(
-        !globalScene.currentBattle.double || availablePartyMembers === 1 ? FieldPosition.CENTER : FieldPosition.LEFT,
+        !(this.player ? globalScene.currentBattle.double : globalScene.currentBattle.enemyDouble)
+          || availablePartyMembers === 1
+          ? FieldPosition.CENTER
+          : FieldPosition.LEFT,
       );
     }
 
@@ -220,7 +223,10 @@ export class SummonPhase extends PartyMemberPokemonPhase {
     } else {
       const availablePartyMembers = this.getParty().filter(p => !p.isFainted()).length;
       pokemon.setFieldPosition(
-        !globalScene.currentBattle.double || availablePartyMembers === 1 ? FieldPosition.CENTER : FieldPosition.LEFT,
+        !(this.player ? globalScene.currentBattle.double : globalScene.currentBattle.enemyDouble)
+          || availablePartyMembers === 1
+          ? FieldPosition.CENTER
+          : FieldPosition.LEFT,
       );
     }
 

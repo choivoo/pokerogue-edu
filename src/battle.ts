@@ -65,7 +65,10 @@ export class Battle {
   public enemyLevels: number[] | undefined;
   public enemyParty: EnemyPokemon[] = [];
   public seenEnemyPartyMemberIds: Set<number> = new Set<number>();
+  /** 아군 쪽이 두 칸인지 (협동에서는 항상 true) */
   public double: boolean;
+  /** 적 쪽이 두 칸인지. 협동이 아니면 `double` 과 같다. */
+  public enemyDouble: boolean;
   public started = false;
   public enemySwitchCounter = 0;
   public turn = 0;
@@ -111,7 +114,7 @@ export class Battle {
 
   constructor(
     gameMode: GameMode,
-    { waveIndex, battleType, trainer, mysteryEncounterType, double = false }: NewBattleResolvedProps,
+    { waveIndex, battleType, trainer, mysteryEncounterType, double = false, enemyDouble }: NewBattleResolvedProps,
   ) {
     this.gameMode = gameMode;
     this.waveIndex = waveIndex;
@@ -119,12 +122,13 @@ export class Battle {
     this.trainer = trainer ?? null;
     this.mysteryEncounterType = mysteryEncounterType;
     this.double = double;
+    this.enemyDouble = enemyDouble ?? double;
 
     this.enemyLevels =
       battleType === BattleType.TRAINER
         ? trainer?.getPartyLevels(this.waveIndex)
         : // TODO: Remove array.fill.map
-          new Array(double ? 2 : 1).fill(null).map(() => this.getLevelForWave());
+          new Array(this.enemyDouble ? 2 : 1).fill(null).map(() => this.getLevelForWave());
   }
 
   public get isClassicFinalBoss(): boolean {
@@ -167,8 +171,19 @@ export class Battle {
     return rand / value;
   }
 
+  /** 아군 쪽 칸 수 */
   getBattlerCount(): number {
     return this.double ? 2 : 1;
+  }
+
+  /** 그 포켓몬이 있는 쪽이 두 칸인지 (아군이면 `double`, 적이면 `enemyDouble`) */
+  isDoubleFor(isPlayer: boolean): boolean {
+    return isPlayer ? this.double : this.enemyDouble;
+  }
+
+  /** 적 쪽 칸 수 (협동에서는 아군 칸 수와 다를 수 있다) */
+  getEnemyBattlerCount(): number {
+    return this.enemyDouble ? 2 : 1;
   }
 
   incrementTurn(): void {
