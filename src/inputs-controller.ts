@@ -470,7 +470,9 @@ export class InputsController {
         button: buttonDown,
       });
       clearInterval(this.inputInterval[buttonDown]);
-      if (!noAutoRepeat.has(buttonDown)) {
+      // 게임패드는 원래 동작(누르고 있으면 되풀이)을 그대로 두고, 횟수 제한만 둔다.
+      // (키보드와 달리 화면이 게임패드 신호를 가로채지 않아서 "뗌" 신호를 놓칠 일이 거의 없다)
+      {
         let repeats = 0;
         this.inputInterval[buttonDown] = setInterval(() => {
           if (!this.buttonLock.includes(buttonDown) || ++repeats > MAX_AUTO_REPEATS) {
