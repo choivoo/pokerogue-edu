@@ -1,4 +1,9 @@
 import { loggedInUser } from "#app/account";
+import { coopApi } from "#app/edu/coop/coop-api";
+import { advanceCoopFloor, runCoopGate } from "#app/edu/coop/coop-gate";
+import { seededRng } from "#app/edu/coop/coop-rules";
+import { coopSession, isCoopActive } from "#app/edu/coop/coop-session";
+import { showCoopChoice, showCoopWait } from "#app/edu/coop/coop-ui";
 import { DIFFICULTY_RULES, pointsFor } from "#app/edu/difficulty";
 import { getActiveProfile, type LearnerProfile, setActiveProfile } from "#app/edu/profile";
 import { submitSolve } from "#app/edu/ranking";
@@ -69,7 +74,13 @@ export function planRewards(perfect: boolean, streak: number, rng: () => number 
 }
 
 /** 관문 화면 함수 (테스트에서 바꿔 끼울 수 있도록 객체로 둔다) */
-export const mathGateHooks = { show: showMathGate, setup: showSetup };
+export const mathGateHooks = {
+  show: showMathGate,
+  setup: showSetup,
+  /** 협동: 문제를 풀지 쉴지 고르는 화면과 기다림 안내 */
+  coopChoose: showCoopChoice,
+  coopWait: showCoopWait,
+};
 
 /** 수학 관문을 써야 하는지 (자동화 테스트에서는 기본적으로 꺼짐, `MATH_GATE_OVERRIDE`로 강제 가능) */
 export function isMathGateEnabled(): boolean {
@@ -122,6 +133,10 @@ export class MathGatePhase extends Phase {
   }
 
   private ask(wave: number, user: string, profile: LearnerProfile): void {
+    if (isCoopActive()) {
+      void this.coopAsk(wave, user, profile);
+      return;
+    }
     const rule = DIFFICULTY_RULES[profile.difficulty];
     const names = globalScene
       .getPlayerParty()
@@ -195,5 +210,84 @@ export class MathGatePhase extends Phase {
         }
         this.end();
       });
+  }
+  /**
+   * 협동 관문: 문제를 풀지 쉴지 고르고, 서버가 내게 준 씨앗으로 나만의 문제를 풀고,
+   * 서버가 정해 준 배율(×1.0 / ×2.0)로 보상을 받는다.
+   */
+  private async coopAsk(wave: number, user: string, profile: LearnerProfile): Promise<void> {
+    const room = coopSession.room as string;
+    const rule = DIFFICULTY_RULES[profile.difficulty];
+    const names = globalScene
+      .getPlayerParty()
+      .map(p => p.getNameToRender({ useIllusion: false }))
+      .filter(n => !!n);
+    let perfect = false;
+    let level = 1;
+    try {
+      const res = await runCoopGate({
+        api: coopApi,
+        room,
+        chooseUi: info => mathGateHooks.coopChoose(info),
+        waitUi: m => mathGateHooks.coopWait(m),
+        solveUi: async ({ seed }) => {
+          const rng = seededRng(seed);
+          const result = await mathGateHooks.show({
+            wave,
+            lang: "ko",
+            names,
+            streak: mathGateState.streak,
+            bonus: 1,
+            rule,
+            question: exclude =>
+              pickQuestion({
+                subject: profile.subject,
+                grade: profile.grade,
+                semester: profile.semester,
+                difficulty: profile.difficulty,
+                wave,
+                exclude,
+                names,
+                units: profile.units,
+                rng,
+              }),
+            scoreFor: ({ level: l, perfect: p }) =>
+              pointsFor(l, profile.difficulty, p, mathGateState.streak + (p ? 1 : 0)),
+            playSound: () => {},
+          });
+          perfect = result.perfect;
+          level = result.level;
+          return { attempts: result.perfect ? 1 : Math.max(2, result.misses + 1) };
+        },
+      });
+      mathGateState.clearedWave = wave;
+      // 내가 직접 푼 문제만 내 학습 기록에 올라간다 (파트너가 푼 것은 올리지 않는다)
+      if (res.solvedByMe) {
+        mathGateState.streak = perfect ? mathGateState.streak + 1 : 0;
+        recordSolve(user, {
+          subject: profile.subject,
+          points: pointsFor(level, profile.difficulty, perfect, mathGateState.streak),
+          wave,
+          streak: mathGateState.streak,
+          perfect,
+        });
+      }
+      // 두 사람이 모두 보상을 받으면 서버의 층이 올라간다
+      await advanceCoopFloor(coopApi, room, res.floor);
+      if (res.multiplier > 0) {
+        const luck = Math.min(mathGateState.streak, 10) * 0.15 + rule.rewardLuck;
+        for (const mode of planRewards(res.solvedByMe && perfect, mathGateState.streak)) {
+          globalScene.phaseManager.unshiftNew("MathRewardPhase", mode, luck, undefined, res.multiplier);
+        }
+      }
+    } catch (e) {
+      // 협동 서버와 연결이 끊어졌거나 방에서 쫓겨난 경우: 다음 층으로 넘어가지 않고 멈춘다.
+      // (몰래 보상만 받고 넘어가는 일이 없도록 한다. 새로고침하고 이어하기를 누르면 같은 관문부터 다시 한다.)
+      console.warn("협동 관문 중단", e);
+      mathGateHooks.coopWait("협동 서버와 연결이 끊어졌어요. 페이지를 새로고침한 뒤 협동 이어하기를 눌러 주세요.");
+      return;
+    }
+    mathGateHooks.coopWait(null);
+    this.end();
   }
 }
