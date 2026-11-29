@@ -82,6 +82,14 @@ create table if not exists public.edu_coop_inputs (
 );
 create index if not exists edu_coop_inputs_room_idx on public.edu_coop_inputs (room_id, id);
 
+-- 협동 체크포인트: 층이 시작될 때 판 전체를 한 번 저장해 두면, 나중에 두 사람이 다시 모여 이어서 할 수 있다
+create table if not exists public.edu_coop_checkpoints (
+  room_id    uuid primary key references public.edu_coop_rooms (id) on delete cascade,
+  wave       int  not null,
+  data       text not null check (char_length(data) <= 3000000),
+  updated_at timestamptz not null default now()
+);
+
 -- #endregion
 
 -- #region 접근 권한: 협동 테이블은 함수로만
@@ -91,14 +99,15 @@ alter table public.edu_coop_members      enable row level security;
 alter table public.edu_coop_gates        enable row level security;
 alter table public.edu_coop_gate_players enable row level security;
 alter table public.edu_coop_inputs       enable row level security;
+alter table public.edu_coop_checkpoints  enable row level security;
 
 do $$
 begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
-    revoke all on public.edu_coop_rooms, public.edu_coop_members, public.edu_coop_gates, public.edu_coop_gate_players, public.edu_coop_inputs from anon;
+    revoke all on public.edu_coop_rooms, public.edu_coop_members, public.edu_coop_gates, public.edu_coop_gate_players, public.edu_coop_inputs, public.edu_coop_checkpoints from anon;
   end if;
   if exists (select 1 from pg_roles where rolname = 'authenticated') then
-    revoke all on public.edu_coop_rooms, public.edu_coop_members, public.edu_coop_gates, public.edu_coop_gate_players, public.edu_coop_inputs from authenticated;
+    revoke all on public.edu_coop_rooms, public.edu_coop_members, public.edu_coop_gates, public.edu_coop_gate_players, public.edu_coop_inputs, public.edu_coop_checkpoints from authenticated;
   end if;
 end $$;
 
@@ -790,6 +799,100 @@ begin
   ), '[]'::json));
 end $$;
 
+-- 체크포인트 올리기: 더 뒤의 층만 덮어쓴다 (두 사람이 같은 층을 올려도 먼저 온 것 하나만 남는다)
+create or replace function public.edu_coop_checkpoint_put(p_token text, p_room uuid, p_wave int, p_data text)
+returns json
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_user uuid := public.edu_user_from_token(p_token);
+  r public.edu_coop_rooms;
+begin
+  if v_user is null then
+    return public.edu_coop_err('session not found');
+  end if;
+  select * into r from public.edu_coop_rooms where id = p_room;
+  if not found or not exists (select 1 from public.edu_coop_members where room_id = p_room and user_id = v_user) then
+    return public.edu_coop_err('not a member');
+  end if;
+  if r.status not in ('IN_GAME', 'PAUSED') then
+    return public.edu_coop_err('room not in game');
+  end if;
+  if p_wave not between 1 and 200 or char_length(coalesce(p_data, '')) not between 10 and 3000000 then
+    return public.edu_coop_err('invalid checkpoint');
+  end if;
+  insert into public.edu_coop_checkpoints (room_id, wave, data) values (p_room, p_wave, p_data)
+  on conflict (room_id) do update set wave = excluded.wave, data = excluded.data, updated_at = now()
+   where excluded.wave > public.edu_coop_checkpoints.wave;
+  return json_build_object('ok', true);
+end $$;
+
+create or replace function public.edu_coop_checkpoint_get(p_token text, p_room uuid)
+returns json
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_user uuid := public.edu_user_from_token(p_token);
+  c public.edu_coop_checkpoints;
+begin
+  if v_user is null then
+    return public.edu_coop_err('session not found');
+  end if;
+  if not exists (select 1 from public.edu_coop_members where room_id = p_room and user_id = v_user) then
+    return public.edu_coop_err('not a member');
+  end if;
+  select * into c from public.edu_coop_checkpoints where room_id = p_room;
+  if not found then
+    return json_build_object('ok', true, 'wave', null, 'data', null,
+      'mySeat', (select seat from public.edu_coop_members where room_id = p_room and user_id = v_user));
+  end if;
+  return json_build_object('ok', true, 'wave', c.wave, 'data', c.data,
+    'mySeat', (select seat from public.edu_coop_members where room_id = p_room and user_id = v_user));
+end $$;
+
+-- 멈춘 방을 이어서 시작: 방장만, 두 사람이 모두 접속해 있을 때만. 층은 체크포인트 층으로 되돌린다.
+create or replace function public.edu_coop_resume(p_token text, p_room uuid)
+returns json
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_user uuid := public.edu_user_from_token(p_token);
+  r public.edu_coop_rooms;
+  c public.edu_coop_checkpoints;
+begin
+  if v_user is null then
+    return public.edu_coop_err('session not found');
+  end if;
+  select * into r from public.edu_coop_rooms where id = p_room for update;
+  if not found or not exists (select 1 from public.edu_coop_members where room_id = p_room and user_id = v_user) then
+    return public.edu_coop_err('not a member');
+  end if;
+  if r.host_id <> v_user then
+    return public.edu_coop_err('host only');
+  end if;
+  if r.status <> 'PAUSED' then
+    return public.edu_coop_err('room not paused');
+  end if;
+  select * into c from public.edu_coop_checkpoints where room_id = p_room;
+  if not found then
+    return public.edu_coop_err('no checkpoint');
+  end if;
+  if (select count(*) from public.edu_coop_members where room_id = p_room and last_seen > now() - interval '15 seconds') < 2 then
+    return public.edu_coop_err('partner offline');
+  end if;
+  -- 체크포인트 층부터 다시 시작: 그 층 이후의 관문과 입력 기록을 지운다
+  delete from public.edu_coop_gates where room_id = p_room and floor >= c.wave;
+  delete from public.edu_coop_inputs where room_id = p_room;
+  update public.edu_coop_rooms set status = 'IN_GAME', floor = c.wave, rev = rev + 1, last_active = now() where id = p_room;
+  return public.edu_coop_snapshot(p_room, v_user);
+end $$;
+
 -- #endregion
 
 -- #region 함수 실행 권한
@@ -808,7 +911,8 @@ begin
     'edu_coop_start(text,uuid)', 'edu_coop_gate_open(text,uuid)', 'edu_coop_gate_choose(text,uuid,text)',
     'edu_coop_gate_submit(text,uuid,int)', 'edu_coop_reward_claim(text,uuid)', 'edu_coop_next_floor(text,uuid)',
     'edu_coop_starters_put(text,uuid,jsonb)', 'edu_coop_run_info(text,uuid)',
-    'edu_coop_input_put(text,uuid,int,text,int)', 'edu_coop_input_get(text,uuid,bigint)'
+    'edu_coop_input_put(text,uuid,int,text,int)', 'edu_coop_input_get(text,uuid,bigint)',
+    'edu_coop_checkpoint_put(text,uuid,int,text)', 'edu_coop_checkpoint_get(text,uuid)', 'edu_coop_resume(text,uuid)'
   ] loop
     execute format('revoke execute on function public.%s from public', fn);
     if exists (select 1 from pg_roles where rolname = 'anon') then

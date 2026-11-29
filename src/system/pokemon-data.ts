@@ -17,6 +17,8 @@ import type { Variant } from "#sprites/variant";
 
 export class PokemonData {
   public id: number;
+  /** 협동: 이 포켓몬을 가진 사람 (1 또는 2) */
+  public coopSeat?: 1 | 2;
   public player: boolean;
   public species: SpeciesId;
   public nickname: string;
@@ -80,6 +82,10 @@ export class PokemonData {
     const sourcePokemon = source instanceof Pokemon ? source : undefined;
 
     this.id = source.id;
+    const seat = (sourcePokemon as { coopSeat?: 1 | 2 } | undefined)?.coopSeat ?? source.coopSeat;
+    if (seat === 1 || seat === 2) {
+      this.coopSeat = seat;
+    }
     this.player = sourcePokemon?.isPlayer() ?? source.player;
     this.species = sourcePokemon?.species.speciesId ?? source.species;
     this.nickname = source.nickname;
@@ -177,6 +183,10 @@ export class PokemonData {
           false,
           this,
         );
+
+    if (this.player && this.coopSeat) {
+      (ret as { coopSeat?: 1 | 2 }).coopSeat = this.coopSeat;
+    }
 
     // when loading from saved session, recover summonData.speciesFrom and form index species object
     // used to stay transformed on reload session

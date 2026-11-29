@@ -23,7 +23,7 @@ import { UI } from "#ui/ui";
 const FREE_MODES = new Set<number>([UiMode.MESSAGE, UiMode.LOADING, UiMode.TITLE]);
 
 /** 칸 번호(0=왼쪽, 1=오른쪽)에 따라 조작하는 사람이 정해지는 게임 단계 */
-const SLOT_PHASES = new Set(["CommandPhase", "SelectTargetPhase", "SwitchPhase"]);
+const SLOT_PHASES = new Set(["CommandPhase", "SelectTargetPhase", "SwitchPhase", "CheckSwitchPhase"]);
 
 export interface CoopBattleSession {
   room: string;
@@ -40,6 +40,55 @@ export function getCoopBattle(): CoopBattleSession | null {
   return current;
 }
 
+/** 파티에서 칸 번호의 포켓몬 주인. 주인이 정해지지 않았으면 칸 번호로 정한다. */
+export function seatOfSlot(slot: number): Seat {
+  const owner = globalScene.getPlayerParty()[slot]?.coopSeat;
+  return owner ?? seatOfFieldSlot(slot);
+}
+
+/** 주인이 없는 포켓몬(잡았거나 새로 얻은 것)에게 주인을 정해 준다. 적은 쪽에 한 마리씩 번갈아 준다. */
+export function ensureCoopSeats(): void {
+  if (!globalScene.coopBattle) {
+    return;
+  }
+  const party = globalScene.getPlayerParty();
+  let one = party.filter(p => p.coopSeat === 1).length;
+  let two = party.filter(p => p.coopSeat === 2).length;
+  for (const p of party) {
+    if (p.coopSeat === undefined) {
+      if (one <= two) {
+        p.coopSeat = 1;
+        one++;
+      } else {
+        p.coopSeat = 2;
+        two++;
+      }
+    }
+  }
+}
+
+/**
+ * 결정마다 누가 조작하는지:
+ *  - 칸이 정해진 결정(명령 · 목표 · 교체 · 교체 물음): 그 칸에 있는 포켓몬의 주인
+ *  - 특정 포켓몬에 관한 결정(기술 배우기 · 진화 등): 그 포켓몬의 주인
+ *  - 그 밖의 공동 결정(상점, 바이옴 고르기 등): 층마다 번갈아 (홀수 층은 1번, 짝수 층은 2번)
+ */
+export function controllerSeatFor(phase: unknown): Seat {
+  const p = phase as { phaseName?: string; fieldIndex?: number; partyMemberIndex?: number } | undefined;
+  const name = p?.phaseName ?? "";
+  if (SLOT_PHASES.has(name) && typeof p?.fieldIndex === "number") {
+    return seatOfSlot(p.fieldIndex);
+  }
+  if (typeof p?.partyMemberIndex === "number") {
+    const owner = globalScene.getPlayerParty()[p.partyMemberIndex]?.coopSeat;
+    if (owner) {
+      return owner;
+    }
+  }
+  const wave = globalScene.currentBattle?.waveIndex ?? 1;
+  return wave % 2 === 1 ? 1 : 2;
+}
+
 /** 지금 게임 화면의 모습: 화면 종류 · 게임 단계(칸) · 조작하는 사람 */
 export function coopContext(): SyncContext {
   const mode = globalScene.ui.mode;
@@ -47,16 +96,26 @@ export function coopContext(): SyncContext {
   const name = phase?.phaseName ?? "";
   const slot = (phase as unknown as { fieldIndex?: number } | undefined)?.fieldIndex;
   const phaseKey = SLOT_PHASES.has(name) && typeof slot === "number" ? `${name}:${slot}` : name;
-  let controllerSeat: Seat | null;
-  if (FREE_MODES.has(mode)) {
-    controllerSeat = null;
-  } else if (SLOT_PHASES.has(name) && typeof slot === "number" && slot >= 0 && slot < 2) {
-    controllerSeat = seatOfFieldSlot(slot);
-  } else {
-    controllerSeat = 1; // 방장이 조작하고 2번은 함께 본다
-  }
+  ensureCoopSeats();
+  const controllerSeat: Seat | null = FREE_MODES.has(mode) ? null : controllerSeatFor(phase);
   return { mode, phase: phaseKey, controllerSeat };
 }
+
+/**
+ * 파티 화면에서 교체할 포켓몬을 고를 때: 지금 조작하는 사람의 포켓몬만 고를 수 있다.
+ * @returns 고를 수 없는 이유 (고를 수 있으면 null)
+ */
+export function coopPartyPickBlocked(pokemon: { coopSeat?: Seat }): string | null {
+  if (!globalScene.coopBattle) {
+    return null;
+  }
+  ensureCoopSeats();
+  const seat = controllerSeatFor(globalScene.phaseManager.getCurrentPhase());
+  return pokemon.coopSeat === seat ? null : "상대 플레이어의 포켓몬이에요.";
+}
+
+/** 마지막으로 몬스터볼을 던진 사람 (잡은 포켓몬은 그 사람 것이 된다) */
+export const coopCatcher: { seat: Seat } = { seat: 1 };
 
 /** 서버에 입력을 올리고 받아오는 통로 */
 export function makeInputTransport(room: string, api: Pick<typeof coopApi, "inputs"> = coopApi): InputTransport {

@@ -1,3 +1,4 @@
+import { coopPartyPickBlocked } from "#app/edu/coop/coop-battle";
 import { globalScene } from "#app/global-scene";
 import { settings } from "#app/global-settings-manager";
 import { speciesDataRegistry } from "#app/global-species-data-registry";
@@ -144,6 +145,11 @@ export class PartyUiHandler extends MessageUiHandler {
   private static FilterAll = (_pokemon: PlayerPokemon) => null;
 
   public static FilterNonFainted = (pokemon: PlayerPokemon) => {
+    // 협동: 지금 조작하는 사람의 포켓몬만 고를 수 있다
+    const coopBlocked = coopPartyPickBlocked(pokemon);
+    if (coopBlocked) {
+      return coopBlocked;
+    }
     if (pokemon.isFainted()) {
       return i18next.t("partyUiHandler:noEnergy", { pokemonName: getPokemonNameWithAffix(pokemon, false) });
     }

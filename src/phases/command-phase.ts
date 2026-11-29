@@ -1,4 +1,5 @@
 import type { TurnCommand } from "#app/battle";
+import { coopCatcher, seatOfSlot } from "#app/edu/coop/coop-battle";
 import { globalScene } from "#app/global-scene";
 import { settings } from "#app/global-settings-manager";
 import { speciesDataRegistry } from "#app/global-species-data-registry";
@@ -83,7 +84,8 @@ export class CommandPhase extends FieldPhase {
     }
 
     const allyCommand = globalScene.currentBattle.turnCommands[this.fieldIndex - 1];
-    if (allyCommand?.command === Command.BALL || allyCommand?.command === Command.RUN) {
+    // 협동에서는 파트너가 볼을 던져도 내 명령을 건너뛰지 않는다 (두 사람이 각자 행동한다)
+    if (!globalScene.coopBattle && (allyCommand?.command === Command.BALL || allyCommand?.command === Command.RUN)) {
       globalScene.currentBattle.turnCommands[this.fieldIndex] = {
         command: allyCommand?.command,
         skip: true,
@@ -454,7 +456,10 @@ export class CommandPhase extends FieldPhase {
         cursor,
       };
       globalScene.currentBattle.turnCommands[this.fieldIndex]!.targets = targets;
-      if (this.fieldIndex) {
+      if (globalScene.coopBattle) {
+        // 잡은 포켓몬은 볼을 던진 사람의 것이 된다
+        coopCatcher.seat = seatOfSlot(this.fieldIndex);
+      } else if (this.fieldIndex) {
         globalScene.currentBattle.turnCommands[this.fieldIndex - 1]!.skip = true;
       }
       return true;
@@ -579,6 +584,11 @@ export class CommandPhase extends FieldPhase {
    * @returns Whether the pokemon is able to leave the field, indicating the command phase should end
    */
   private handleRunCommand(): boolean {
+    if (globalScene.coopBattle) {
+      // 도망은 두 사람이 함께 정해야 하는 일이라, 협동에서는 쓸 수 없다
+      this.queueShowText("battle:noEscapeForce");
+      return false;
+    }
     const { currentBattle, arena } = globalScene;
     const mysteryEncounterFleeAllowed = currentBattle.mysteryEncounter?.fleeAllowed ?? true;
     if (arena.biomeId === BiomeId.END || !mysteryEncounterFleeAllowed) {
