@@ -121,6 +121,41 @@ const FUNCTIONS = {
     ["p_token", "text"],
     ["p_room", "uuid"],
   ],
+  edu_coop_starters_put: [
+    ["p_token", "text"],
+    ["p_room", "uuid"],
+    ["p_starters", "jsonb"],
+  ],
+  edu_coop_run_info: [
+    ["p_token", "text"],
+    ["p_room", "uuid"],
+  ],
+  edu_coop_input_put: [
+    ["p_token", "text"],
+    ["p_room", "uuid"],
+    ["p_mode", "int"],
+    ["p_phase", "text"],
+    ["p_button", "int"],
+  ],
+  edu_coop_input_get: [
+    ["p_token", "text"],
+    ["p_room", "uuid"],
+    ["p_after", "int"],
+  ],
+  edu_coop_checkpoint_put: [
+    ["p_token", "text"],
+    ["p_room", "uuid"],
+    ["p_wave", "int"],
+    ["p_data", "text"],
+  ],
+  edu_coop_checkpoint_get: [
+    ["p_token", "text"],
+    ["p_room", "uuid"],
+  ],
+  edu_coop_resume: [
+    ["p_token", "text"],
+    ["p_room", "uuid"],
+  ],
 };
 
 const lit = v => `'${String(v).replaceAll("'", "''").replaceAll("\0", "")}'`;
