@@ -66,6 +66,22 @@ create table if not exists public.edu_coop_gate_players (
   primary key (gate_id, user_id)
 );
 
+-- 함께 하는 한 판의 씨앗과, 사람마다 고른 스타팅 포켓몬 (두 기기가 같은 판을 만들기 위해 필요)
+alter table public.edu_coop_rooms   add column if not exists seed text;
+alter table public.edu_coop_members add column if not exists starters jsonb;
+
+-- 협동 배틀의 입력 기록: 결정이 필요한 화면에서 조작하는 사람의 버튼 입력을 순서대로 쌓아 두면, 상대 기기가 같은 순서로 따라 한다
+create table if not exists public.edu_coop_inputs (
+  id         bigserial primary key,
+  room_id    uuid not null references public.edu_coop_rooms (id) on delete cascade,
+  seat       int  not null check (seat in (1, 2)),
+  mode       int  not null,
+  phase      text not null check (char_length(phase) <= 60),
+  button     int  not null check (button between 0 and 40),
+  created_at timestamptz not null default now()
+);
+create index if not exists edu_coop_inputs_room_idx on public.edu_coop_inputs (room_id, id);
+
 -- #endregion
 
 -- #region 접근 권한: 협동 테이블은 함수로만
@@ -74,14 +90,15 @@ alter table public.edu_coop_rooms        enable row level security;
 alter table public.edu_coop_members      enable row level security;
 alter table public.edu_coop_gates        enable row level security;
 alter table public.edu_coop_gate_players enable row level security;
+alter table public.edu_coop_inputs       enable row level security;
 
 do $$
 begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
-    revoke all on public.edu_coop_rooms, public.edu_coop_members, public.edu_coop_gates, public.edu_coop_gate_players from anon;
+    revoke all on public.edu_coop_rooms, public.edu_coop_members, public.edu_coop_gates, public.edu_coop_gate_players, public.edu_coop_inputs from anon;
   end if;
   if exists (select 1 from pg_roles where rolname = 'authenticated') then
-    revoke all on public.edu_coop_rooms, public.edu_coop_members, public.edu_coop_gates, public.edu_coop_gate_players from authenticated;
+    revoke all on public.edu_coop_rooms, public.edu_coop_members, public.edu_coop_gates, public.edu_coop_gate_players, public.edu_coop_inputs from authenticated;
   end if;
 end $$;
 
@@ -425,7 +442,9 @@ begin
   if exists (select 1 from public.edu_coop_members where room_id = p_room and not ready) then
     return public.edu_coop_err('not ready');
   end if;
-  update public.edu_coop_rooms set status = 'IN_GAME', rev = rev + 1, last_active = now() where id = p_room;
+  update public.edu_coop_rooms
+     set status = 'IN_GAME', rev = rev + 1, last_active = now(), seed = encode(gen_random_bytes(12), 'hex')
+   where id = p_room;
   return public.edu_coop_snapshot(p_room, v_user);
 end $$;
 
@@ -641,6 +660,138 @@ end $$;
 
 -- #endregion
 
+-- #region 협동 배틀: 같은 판 만들기(씨앗 · 스타팅)와 입력 주고받기
+
+-- 내가 고른 스타팅 포켓몬을 올린다 (한 번만). 두 사람이 모두 올리면 같은 판을 시작할 수 있다.
+create or replace function public.edu_coop_starters_put(p_token text, p_room uuid, p_starters jsonb)
+returns json
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_user uuid := public.edu_user_from_token(p_token);
+  r public.edu_coop_rooms;
+begin
+  if v_user is null then
+    return public.edu_coop_err('session not found');
+  end if;
+  select * into r from public.edu_coop_rooms where id = p_room for update;
+  if not found or not exists (select 1 from public.edu_coop_members where room_id = p_room and user_id = v_user) then
+    return public.edu_coop_err('not a member');
+  end if;
+  if r.status <> 'IN_GAME' then
+    return public.edu_coop_err('room not in game');
+  end if;
+  if jsonb_typeof(p_starters) <> 'array' or jsonb_array_length(p_starters) not between 1 and 6
+     or length(p_starters::text) > 20000 then
+    return public.edu_coop_err('invalid starters');
+  end if;
+  if exists (select 1 from public.edu_coop_members where room_id = p_room and user_id = v_user and starters is not null) then
+    return public.edu_coop_err('starters already set');
+  end if;
+  update public.edu_coop_members set starters = p_starters where room_id = p_room and user_id = v_user;
+  update public.edu_coop_rooms set rev = rev + 1, last_active = now() where id = p_room;
+  return json_build_object('ok', true);
+end $$;
+
+-- 같은 판을 만들기 위한 정보: 씨앗, 두 사람의 스타팅. 두 사람이 모두 올리기 전에는 ready=false.
+create or replace function public.edu_coop_run_info(p_token text, p_room uuid)
+returns json
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_user uuid := public.edu_user_from_token(p_token);
+  r public.edu_coop_rooms;
+  v_ready boolean;
+begin
+  if v_user is null then
+    return public.edu_coop_err('session not found');
+  end if;
+  select * into r from public.edu_coop_rooms where id = p_room;
+  if not found or not exists (select 1 from public.edu_coop_members where room_id = p_room and user_id = v_user) then
+    return public.edu_coop_err('not a member');
+  end if;
+  v_ready := (select count(*) = 2 and bool_and(starters is not null) from public.edu_coop_members where room_id = p_room);
+  return json_build_object(
+    'ok', true,
+    'seed', r.seed,
+    'ready', coalesce(v_ready, false),
+    'mySeat', (select seat from public.edu_coop_members where room_id = p_room and user_id = v_user),
+    'starters', case when coalesce(v_ready, false) then
+        (select json_agg(json_build_object('seat', seat, 'starters', starters) order by seat)
+           from public.edu_coop_members where room_id = p_room)
+      else null end
+  );
+end $$;
+
+-- 조작하는 사람이 입력(버튼)을 올린다. 방 사람만, 게임 중에만, 너무 빠르지 않게.
+create or replace function public.edu_coop_input_put(p_token text, p_room uuid, p_mode int, p_phase text, p_button int)
+returns json
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_user uuid := public.edu_user_from_token(p_token);
+  r public.edu_coop_rooms;
+  v_seat int;
+  v_id bigint;
+begin
+  if v_user is null then
+    return public.edu_coop_err('session not found');
+  end if;
+  select * into r from public.edu_coop_rooms where id = p_room;
+  select seat into v_seat from public.edu_coop_members where room_id = p_room and user_id = v_user;
+  if not found or v_seat is null then
+    return public.edu_coop_err('not a member');
+  end if;
+  if r.status <> 'IN_GAME' then
+    return public.edu_coop_err('room not in game');
+  end if;
+  if p_button not between 0 and 40 or char_length(coalesce(p_phase, '')) not between 1 and 60 then
+    return public.edu_coop_err('invalid input');
+  end if;
+  -- 자동 입력 프로그램이 마구 보내는 것을 막는다 (10초에 80개)
+  if (select count(*) from public.edu_coop_inputs
+       where room_id = p_room and seat = v_seat and created_at > now() - interval '10 seconds') >= 80 then
+    return public.edu_coop_err('too fast');
+  end if;
+  insert into public.edu_coop_inputs (room_id, seat, mode, phase, button)
+  values (p_room, v_seat, p_mode, p_phase, p_button)
+  returning id into v_id;
+  update public.edu_coop_members set last_seen = now() where room_id = p_room and user_id = v_user;
+  return json_build_object('ok', true, 'id', v_id);
+end $$;
+
+-- after 보다 뒤의 입력들을 순서대로 돌려준다
+create or replace function public.edu_coop_input_get(p_token text, p_room uuid, p_after bigint)
+returns json
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_user uuid := public.edu_user_from_token(p_token);
+begin
+  if v_user is null then
+    return public.edu_coop_err('session not found');
+  end if;
+  if not exists (select 1 from public.edu_coop_members where room_id = p_room and user_id = v_user) then
+    return public.edu_coop_err('not a member');
+  end if;
+  update public.edu_coop_members set last_seen = now() where room_id = p_room and user_id = v_user;
+  return json_build_object('ok', true, 'inputs', coalesce((
+    select json_agg(json_build_object('id', id, 'seat', seat, 'mode', mode, 'phase', phase, 'button', button) order by id)
+      from (select * from public.edu_coop_inputs
+             where room_id = p_room and id > coalesce(p_after, 0) order by id limit 300) q
+  ), '[]'::json));
+end $$;
+
+-- #endregion
+
 -- #region 함수 실행 권한
 
 revoke execute on function public.edu_coop_err(text) from public;
@@ -655,7 +806,9 @@ begin
     'edu_coop_create(text,text,text)', 'edu_coop_join(text,text,text,text)', 'edu_coop_mine(text)',
     'edu_coop_state(text,uuid)', 'edu_coop_ready(text,uuid,boolean,jsonb)', 'edu_coop_leave(text,uuid)',
     'edu_coop_start(text,uuid)', 'edu_coop_gate_open(text,uuid)', 'edu_coop_gate_choose(text,uuid,text)',
-    'edu_coop_gate_submit(text,uuid,int)', 'edu_coop_reward_claim(text,uuid)', 'edu_coop_next_floor(text,uuid)'
+    'edu_coop_gate_submit(text,uuid,int)', 'edu_coop_reward_claim(text,uuid)', 'edu_coop_next_floor(text,uuid)',
+    'edu_coop_starters_put(text,uuid,jsonb)', 'edu_coop_run_info(text,uuid)',
+    'edu_coop_input_put(text,uuid,int,text,int)', 'edu_coop_input_get(text,uuid,bigint)'
   ] loop
     execute format('revoke execute on function public.%s from public', fn);
     if exists (select 1 from pg_roles where rolname = 'anon') then

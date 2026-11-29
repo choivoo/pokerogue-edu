@@ -15,3 +15,17 @@ export function startCoopSession(room: string): void {
 export function endCoopSession(): void {
   coopSession.room = null;
 }
+
+/**
+ * 대기실에서 게임을 시작한 뒤, 새 판을 만들 때 쓰는 요청.
+ * 타이틀의 "협동 플레이"가 채우고, 스타팅 선택 단계가 읽어서 협동 방식으로 판을 시작한다.
+ */
+export const coopRunRequest: { room: string | null } = { room: null };
+
+export function requestCoopRun(room: string): void {
+  coopRunRequest.room = room;
+}
+
+export function clearCoopRunRequest(): void {
+  coopRunRequest.room = null;
+}

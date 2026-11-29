@@ -1,5 +1,6 @@
 import { pokerogueApi } from "#api/api";
 import { loggedInUser } from "#app/account";
+import { requestCoopRun } from "#app/edu/coop/coop-session";
 import { showCoopMenu } from "#app/edu/coop/coop-ui";
 import { getActiveProfile, setActiveProfile } from "#app/edu/profile";
 import { isCoopEnabled } from "#app/edu/version";
@@ -136,11 +137,12 @@ export class TitlePhase extends Phase {
                 ui.clearText();
                 showCoopMenu().then(({ started }) => {
                   if (started) {
-                    // 방과 대기실, 문제 관문, 보상 배율은 준비되어 있지만
-                    // 두 사람이 함께 싸우는 협동 배틀(2 대 1 · 2 대 2)은 아직 이 버전에 들어 있지 않다.
-                    // 가짜로 시작하지 않고 솔직하게 알려 준다.
-                    mathGateHooks.coopWait("협동 배틀(2 대 1 · 2 대 2)은 아직 준비 중이에요. 방은 저장되어 있어요.");
-                    setTimeout(() => mathGateHooks.coopWait(null), 6000);
+                    // 새 협동 판: 스타팅 선택 단계가 이 요청을 읽어서 두 사람의 판을 만든다
+                    requestCoopRun(started.state.room.id);
+                    resetMathGateState();
+                    this.gameMode = GameModes.CLASSIC;
+                    this.end();
+                    return;
                   }
                   globalScene.phaseManager.toTitleScreen();
                   super.end();

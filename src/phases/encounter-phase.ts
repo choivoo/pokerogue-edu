@@ -297,6 +297,13 @@ export class EncounterPhase extends BattlePhase {
           // Set weather and terrain before session gets saved
           this.trySetWeatherIfNewBiome();
           this.trySetTerrainIfNewBiome();
+          if (globalScene.coopBattle) {
+            // 협동 판은 개인 저장 칸에 저장하지 않는다 (두 사람의 포켓몬이 한 파티로 섞여 있어서 한 사람의 저장 데이터가 될 수 없다)
+            globalScene.disableMenu = false;
+            this.doEncounter();
+            globalScene.resetSeed();
+            return;
+          }
           // Game syncs to server on waves X1 and X6 (As of 1.2.0)
           globalScene.gameData
             .saveAll(true, battle.waveIndex % 5 === 1 || (globalScene.lastSavePlayTime ?? 0) >= 300)

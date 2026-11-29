@@ -116,6 +116,51 @@ export function makeCoopApi(getToken: () => string = cookieToken) {
       return { multiplier: Number(res.multiplier ?? 1), floor: Number(res.floor ?? 0) };
     },
     nextFloor: (room: string) => call("edu_coop_next_floor", { p_room: room }),
+    /** 내가 고른 스타팅을 올린다 (한 번만) */
+    async startersPut(room: string, starters: unknown[]): Promise<void> {
+      const res = await rpc<{ ok: boolean; error?: string }>("edu_coop_starters_put", {
+        p_token: token(),
+        p_room: room,
+        p_starters: starters,
+      });
+      if (!res.ok && res.error !== "starters already set") {
+        throw new CoopError(res.error ?? "error");
+      }
+    },
+    /** 같은 판을 만들 정보 (씨앗, 두 사람의 스타팅) */
+    async runInfo(room: string): Promise<unknown> {
+      return rpc<unknown>("edu_coop_run_info", { p_token: token(), p_room: room });
+    },
+    /** 협동 배틀의 입력 주고받기 */
+    inputs: {
+      async put(room: string, input: { mode: number; phase: string; button: number }): Promise<number> {
+        const res = await rpc<{ ok: boolean; error?: string; id?: number }>("edu_coop_input_put", {
+          p_token: token(),
+          p_room: room,
+          p_mode: input.mode,
+          p_phase: input.phase,
+          p_button: input.button,
+        });
+        if (!res.ok || typeof res.id !== "number") {
+          throw new CoopError(res.error ?? "error");
+        }
+        return res.id;
+      },
+      async get(
+        room: string,
+        after: number,
+      ): Promise<{ id: number; seat: 1 | 2; mode: number; phase: string; button: number }[]> {
+        const res = await rpc<{
+          ok: boolean;
+          error?: string;
+          inputs?: { id: number; seat: 1 | 2; mode: number; phase: string; button: number }[];
+        }>("edu_coop_input_get", { p_token: token(), p_room: room, p_after: after });
+        if (!res.ok) {
+          throw new CoopError(res.error ?? "error");
+        }
+        return res.inputs ?? [];
+      },
+    },
   };
 }
 
