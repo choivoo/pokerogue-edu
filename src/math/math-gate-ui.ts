@@ -2,9 +2,11 @@
  * 수학 관문 화면 (게임 캔버스 위에 뜨는 HTML 창).
  * 게임 폰트(emerald)와 포켓몬 에메랄드풍 창 디자인을 사용하고, 키보드·마우스·터치를 모두 지원한다.
  */
+
 import type { DifficultyRule } from "#app/edu/difficulty";
 import { checkQuestionAnswer, type Question } from "#app/edu/question";
 import { ratioToQuestion } from "#app/edu/select";
+import { releaseGameKeys } from "#app/edu/ui-kit";
 import { generateProblem, type MathProblemKind } from "#app/math/math-problems";
 import { type MathLang, ui } from "#app/math/math-text";
 
@@ -560,9 +562,8 @@ export function showMathGate(opts: MathGateOptions): Promise<MathGateResult> {
         handle("hint");
       }
     };
-    const swallow = (e: Event) => e.stopImmediatePropagation();
+    releaseGameKeys();
     window.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("keyup", swallow, true);
 
     const cleanup = () => {
       stopTimer();
@@ -570,7 +571,7 @@ export function showMathGate(opts: MathGateOptions): Promise<MathGateResult> {
         activeCleanup = undefined;
       }
       window.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("keyup", swallow, true);
+      releaseGameKeys();
       root.remove();
     };
 

@@ -52,7 +52,6 @@ function open(): { root: HTMLElement; card: HTMLElement } {
   const swallow = (e: KeyboardEvent) => {
     if (!root.isConnected) {
       window.removeEventListener("keydown", swallow, true);
-      window.removeEventListener("keyup", swallow, true);
       return;
     }
     if (e.target instanceof HTMLInputElement) {
@@ -65,7 +64,6 @@ function open(): { root: HTMLElement; card: HTMLElement } {
     e.preventDefault();
   };
   window.addEventListener("keydown", swallow, true);
-  window.addEventListener("keyup", swallow, true);
   document.body.appendChild(root);
   return { root, card };
 }

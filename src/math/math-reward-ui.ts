@@ -2,6 +2,7 @@
  * 수학 관문 보상 화면: 룰렛 / 보물 상자 / 보상 고르기.
  * 관문 화면과 같은 디자인(게임 픽셀 폰트, 에메랄드풍 창)이고 키보드·마우스·터치를 모두 지원한다.
  */
+import { releaseGameKeys } from "#app/edu/ui-kit";
 import { type MathLang, ui } from "#app/math/math-text";
 
 export const REWARD_OVERLAY_ID = "math-reward-overlay";
@@ -346,16 +347,15 @@ export function showRewardScreen(opts: RewardScreenOptions): Promise<number> {
         confirm();
       }
     };
-    const swallow = (e: Event) => e.stopImmediatePropagation();
+    releaseGameKeys();
     window.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("keyup", swallow, true);
 
     const cleanup = () => {
       if (activeCleanup === cleanup) {
         activeCleanup = undefined;
       }
       window.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("keyup", swallow, true);
+      releaseGameKeys();
       root.remove();
     };
     activeCleanup = cleanup;

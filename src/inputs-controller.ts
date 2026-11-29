@@ -33,6 +33,29 @@ import Phaser from "phaser";
 const repeatInputDelayMillis = 250;
 
 /**
+ * 누르고 있어도 자동으로 되풀이하지 않는 버튼.
+ * 확인·취소·메뉴 같은 버튼이 되풀이되면 키를 뗐다는 신호를 놓쳤을 때 같은 키가 끝없이(수만 번) 눌린 것으로 처리된다.
+ * 방향키만 길게 누르면 계속 움직이도록 되풀이한다.
+ */
+const noAutoRepeat = new Set<Button>([
+  Button.SUBMIT,
+  Button.ACTION,
+  Button.CANCEL,
+  Button.MENU,
+  Button.STATS,
+  Button.CYCLE_SHINY,
+  Button.CYCLE_FORM,
+  Button.CYCLE_GENDER,
+  Button.CYCLE_ABILITY,
+  Button.CYCLE_NATURE,
+  Button.CYCLE_TERA,
+  Button.DEV_CUSTOM,
+]);
+
+/** 방향키를 길게 눌러도 이 횟수(약 10초)가 지나면 키를 뗀 것으로 보고 멈춘다 (키 떼기 신호를 놓친 경우의 안전장치) */
+export const MAX_AUTO_REPEATS = 40;
+
+/**
  * Manages and handles all input controls for the game, including keyboard and gamepad interactions.
  *
  * @remarks
@@ -364,12 +387,19 @@ export class InputsController {
         button: buttonDown,
       });
       clearInterval(this.inputInterval[buttonDown]);
-      this.inputInterval[buttonDown] = setInterval(() => {
-        this.events.emit("input_down", {
-          controller_type: "keyboard",
-          button: buttonDown,
-        });
-      }, repeatInputDelayMillis);
+      if (!noAutoRepeat.has(buttonDown)) {
+        let repeats = 0;
+        this.inputInterval[buttonDown] = setInterval(() => {
+          if (++repeats > MAX_AUTO_REPEATS) {
+            this.releaseButton(buttonDown);
+            return;
+          }
+          this.events.emit("input_down", {
+            controller_type: "keyboard",
+            button: buttonDown,
+          });
+        }, repeatInputDelayMillis);
+      }
       this.buttonLock.push(buttonDown);
     }
   }
@@ -388,10 +418,18 @@ export class InputsController {
         controller_type: "keyboard",
         button: buttonUp,
       });
-      const index = this.buttonLock.indexOf(buttonUp);
-      this.buttonLock.splice(index, 1);
-      clearInterval(this.inputInterval[buttonUp]);
+      // 눌린 적 없는 버튼의 keyup 이 다른 버튼의 잠금을 지우지 않도록 (indexOf 가 -1 이면 마지막 항목이 지워진다)
+      this.releaseButton(buttonUp);
     }
+  }
+
+  /** 버튼을 뗀 상태로 되돌린다 (잠금 해제 + 되풀이 멈춤). 눌려 있지 않으면 아무것도 하지 않는다. */
+  private releaseButton(button: Button): void {
+    const index = this.buttonLock.indexOf(button);
+    if (index >= 0) {
+      this.buttonLock.splice(index, 1);
+    }
+    clearInterval(this.inputInterval[button]);
   }
 
   /**
@@ -432,16 +470,19 @@ export class InputsController {
         button: buttonDown,
       });
       clearInterval(this.inputInterval[buttonDown]);
-      this.inputInterval[buttonDown] = setInterval(() => {
-        if (!this.buttonLock.includes(buttonDown)) {
-          clearInterval(this.inputInterval[buttonDown]);
-          return;
-        }
-        this.events.emit("input_down", {
-          controller_type: "gamepad",
-          button: buttonDown,
-        });
-      }, repeatInputDelayMillis);
+      if (!noAutoRepeat.has(buttonDown)) {
+        let repeats = 0;
+        this.inputInterval[buttonDown] = setInterval(() => {
+          if (!this.buttonLock.includes(buttonDown) || ++repeats > MAX_AUTO_REPEATS) {
+            this.releaseButton(buttonDown);
+            return;
+          }
+          this.events.emit("input_down", {
+            controller_type: "gamepad",
+            button: buttonDown,
+          });
+        }, repeatInputDelayMillis);
+      }
       this.buttonLock.push(buttonDown);
     }
   }
@@ -470,9 +511,8 @@ export class InputsController {
         controller_type: "gamepad",
         button: buttonUp,
       });
-      const index = this.buttonLock.indexOf(buttonUp);
-      this.buttonLock.splice(index, 1);
-      clearInterval(this.inputInterval[buttonUp]);
+      // 눌린 적 없는 버튼의 keyup 이 다른 버튼의 잠금을 지우지 않도록 (indexOf 가 -1 이면 마지막 항목이 지워진다)
+      this.releaseButton(buttonUp);
     }
   }
 

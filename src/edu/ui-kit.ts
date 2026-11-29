@@ -1,4 +1,14 @@
 /** 설정·랭킹 화면이 함께 쓰는 도구: 게임 픽셀 폰트와 에메랄드풍 창 디자인 */
+import { globalScene } from "#app/global-scene";
+
+/** 게임이 기억하는 "눌려 있는 키"와 되풀이를 모두 풀어 준다 (화면을 열고 닫을 때 부른다) */
+export function releaseGameKeys(): void {
+  try {
+    globalScene?.inputController?.deactivatePressedKey();
+  } catch {
+    // 게임이 아직 없는 곳(시험 등)에서는 할 일이 없다
+  }
+}
 
 /** 화면 크기에 맞춰 커지고 작아지는 단위(--s)와 공통 모양 */
 export const baseCss = (id: string, accent = "#f8d030", border = "#707890"): string => `
@@ -61,7 +71,11 @@ export function el<K extends keyof HTMLElementTagNameMap>(
  * (입력 칸은 키를 그대로 받고, 게임(window)까지는 올라가지 않는다)
  */
 export function isolateKeys(root: HTMLElement): void {
-  for (const type of ["keydown", "keyup", "keypress"]) {
+  // 화면이 열리는 순간 게임이 "눌려 있다"고 기억하는 키를 모두 풀어 준다.
+  // (누른 채로 화면이 열리면 키를 뗐다는 신호가 게임에 닿지 않아, 같은 키가 끝없이 눌린 것처럼 처리될 수 있다)
+  releaseGameKeys();
+  // keyup(키를 뗌)은 일부러 막지 않는다. 막으면 게임이 키가 계속 눌려 있다고 착각한다.
+  for (const type of ["keydown", "keypress"]) {
     root.addEventListener(type, e => e.stopPropagation());
   }
   // 누르고 있는 Enter·Space 가 버튼을 계속 누르는 것을 막는다 (따따따 연타 방지)
@@ -74,6 +88,7 @@ export function isolateKeys(root: HTMLElement): void {
 
 /** 화면 닫는 애니메이션 후 지운다 */
 export function closeOverlay(root: HTMLElement, done: () => void, ms = 300): void {
+  releaseGameKeys();
   root.classList.add("closing");
   setTimeout(() => {
     root.remove();

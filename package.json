@@ -12,7 +12,7 @@
     "build:beta": "vite build --mode beta",
     "build:dev": "vite build --mode development",
     "build:app": "vite build --mode app",
-    "build:pages": "vite build --mode pages && node scripts/pages/copy-assets.mjs",
+    "build:pages": "vite build --mode pages && node scripts/pages/copy-assets.mjs && node scripts/pages/assemble-site.mjs",
     "start:pages": "vite --mode pages",
     "preview": "vite preview",
     "test": "vitest run",
