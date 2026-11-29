@@ -558,7 +558,7 @@ export class Trainer extends Phaser.GameObjects.Container {
 
     const party = globalScene.getEnemyParty();
     const nonFaintedLegalPartyMembers = party
-      .slice(globalScene.currentBattle.getBattlerCount())
+      .slice(globalScene.currentBattle.getEnemyBattlerCount())
       .filter(p => p.isAllowedInBattle())
       .filter(p => !trainerSlot || p.trainerSlot === trainerSlot);
     const partyMemberScores = nonFaintedLegalPartyMembers.map(p => {

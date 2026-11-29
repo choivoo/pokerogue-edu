@@ -16,6 +16,8 @@ interface ImportMetaEnv {
   readonly VITE_LOCAL_SERVER?: "0" | "1";
   /** 협동 플레이를 켠다 (협동 배틀이 완성되기 전까지는 끈다) */
   readonly VITE_COOP?: "0" | "1";
+  /** 시험용: 협동 스타팅 선택 화면 없이 미리 정한 포켓몬으로 시작 (배포에서는 쓰지 않는다) */
+  readonly VITE_COOP_TEST?: "0" | "1";
   /** 랭킹 서버(Supabase) 주소와 공개(anon) 키. 비어 있으면 이 기기 기록만 보여 준다 */
   readonly VITE_SUPABASE_URL?: string;
   readonly VITE_SUPABASE_ANON_KEY?: string;

@@ -1,4 +1,5 @@
 import { applyAbAttrs } from "#abilities/apply-ab-attrs";
+import { ensureCoopSeats } from "#app/edu/coop/coop-battle";
 import { audioManager } from "#app/global-audio-manager";
 import { globalScene } from "#app/global-scene";
 import { getPokemonNameWithAffix } from "#app/messages";
@@ -159,7 +160,13 @@ export class FaintPhase extends PokemonPhase {
       /** The total number of Pokemon in the player's party that can legally fight */
       const legalPlayerPokemon = globalScene.getPokemonAllowedInBattle();
       /** The total number of legal player Pokemon that aren't currently on the field */
-      const legalPlayerPartyPokemon = legalPlayerPokemon.filter(p => !p.isActive(true));
+      let legalPlayerPartyPokemon = legalPlayerPokemon.filter(p => !p.isActive(true));
+      if (globalScene.coopBattle) {
+        // 협동: 기절한 포켓몬의 주인이 가진 대기 포켓몬만 대신 나갈 수 있다 (파트너의 포켓몬을 끌어오지 않는다)
+        ensureCoopSeats();
+        const owner = (pokemon as PlayerPokemon).coopSeat;
+        legalPlayerPartyPokemon = legalPlayerPartyPokemon.filter(p => p.coopSeat === owner);
+      }
       if (legalPlayerPokemon.length === 0) {
         /** If the player doesn't have any legal Pokemon, end the game */
         globalScene.phaseManager.unshiftNew("GameOverPhase");

@@ -59,7 +59,7 @@ describe("관문 ↔ 학습 설정 · 점수 · 랭킹", () => {
         semester: 1,
         difficulty: "hard",
         rankingConsent: true,
-        units: ["속담", "반대말"],
+        unit: 3, // 5학년 1학기 국어 3단원 (속담)
       }),
     );
     const post = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ok: true }) });
@@ -84,7 +84,7 @@ describe("관문 ↔ 학습 설정 · 점수 · 랭킹", () => {
     for (let i = 0; i < 20; i++) {
       const q = captured!.question!(undefined);
       expect(q.subject).toBe("kor");
-      expect(["속담", "반대말"]).toContain(q.category); // 고른 단원만
+      expect(q.category).toBe("속담"); // 고른 단원만
     }
     // 점수 기록 (3수준 · 하드 ×2 · 한 번에 정답 +5 · 연속 1)
     const kor = loadStats(currentUsername()).kor;

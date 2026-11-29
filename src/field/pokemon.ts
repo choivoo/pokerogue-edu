@@ -5980,6 +5980,8 @@ export abstract class Pokemon extends Phaser.GameObjects.Container {
 
 export class PlayerPokemon extends Pokemon {
   declare protected battleInfo: PlayerBattleInfo;
+  /** 협동: 이 포켓몬을 가진 사람 (1 또는 2). 싱글플레이에서는 없다. */
+  public coopSeat?: 1 | 2;
 
   constructor(
     species: PokemonSpecies,

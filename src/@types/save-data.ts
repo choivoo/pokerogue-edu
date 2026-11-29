@@ -196,4 +196,6 @@ export interface Starter {
   nickname?: string | undefined;
   teraType?: PokemonType | undefined;
   ivs: number[];
+  /** 협동: 이 포켓몬을 고른 사람의 도감으로 계산한 행운. 없으면 이 기기의 도감으로 계산한다. */
+  luck?: number | undefined;
 }

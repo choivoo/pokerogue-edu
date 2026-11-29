@@ -50,6 +50,11 @@ interface NewBattleBaseProps {
    * and set it to `false`.
    */
   double?: boolean | undefined;
+  /**
+   * 적 쪽이 두 마리인지. 보통은 `double` 과 같다.
+   * 협동 플레이에서는 아군이 항상 두 칸(`double = true`)이고, 적은 원래 규칙(1마리 또는 2마리)을 따른다.
+   */
+  enemyDouble?: boolean | undefined;
 }
 
 /**

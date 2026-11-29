@@ -62,6 +62,43 @@ select pg_temp.check('상대 화면에는 과목·난이도만 보이고 학교 
 select pg_temp.check('C07 두 명 준비 완료 후 시작', (public.edu_coop_start(current_setting('t.a'), current_setting('t.room')::uuid)::jsonb -> 'room' ->> 'status') = 'IN_GAME');
 select pg_temp.check('시작한 방에는 새로 참가할 수 없다', public.edu_coop_join(current_setting('t.c'), current_setting('t.code'), '1.0.1', 'x')::jsonb ->> 'error' = 'room not joinable');
 
+-- ===== 협동 배틀: 같은 판 만들기 (씨앗 · 스타팅)
+select pg_temp.check('시작하면 서버가 24글자 씨앗을 정한다', (select seed ~ '^[0-9a-f]{24}$' from public.edu_coop_rooms));
+select pg_temp.check('스타팅을 올리기 전에는 준비되지 않았다', (public.edu_coop_run_info(current_setting('t.a'), current_setting('t.room')::uuid)::jsonb ->> 'ready') = 'false'
+  and (public.edu_coop_run_info(current_setting('t.a'), current_setting('t.room')::uuid)::jsonb ->> 'mySeat') = '1');
+select pg_temp.check('방 사람이 아니면 판 정보를 볼 수 없다', public.edu_coop_run_info(current_setting('t.c'), current_setting('t.room')::uuid)::jsonb ->> 'error' = 'not a member');
+select pg_temp.check('스타팅 모양이 이상하면 거부', public.edu_coop_starters_put(current_setting('t.a'), current_setting('t.room')::uuid, '{"x":1}'::jsonb)::jsonb ->> 'error' = 'invalid starters'
+  and public.edu_coop_starters_put(current_setting('t.a'), current_setting('t.room')::uuid, '[]'::jsonb)::jsonb ->> 'error' = 'invalid starters');
+select pg_temp.check('방 사람이 아니면 스타팅을 올릴 수 없다', public.edu_coop_starters_put(current_setting('t.c'), current_setting('t.room')::uuid, '[{"s":1}]'::jsonb)::jsonb ->> 'error' = 'not a member');
+select pg_temp.check('1번 스타팅 올리기', (public.edu_coop_starters_put(current_setting('t.a'), current_setting('t.room')::uuid, '[{"species":1},{"species":4}]'::jsonb)::jsonb ->> 'ok') = 'true');
+select pg_temp.check('같은 사람이 스타팅을 다시 올릴 수 없다', public.edu_coop_starters_put(current_setting('t.a'), current_setting('t.room')::uuid, '[{"species":7}]'::jsonb)::jsonb ->> 'error' = 'starters already set');
+select pg_temp.check('한 명만 올리면 아직 준비 안 됨 (상대 스타팅도 안 보인다)', (public.edu_coop_run_info(current_setting('t.b'), current_setting('t.room')::uuid)::jsonb ->> 'ready') = 'false'
+  and (public.edu_coop_run_info(current_setting('t.b'), current_setting('t.room')::uuid)::jsonb -> 'starters') = 'null'::jsonb);
+select pg_temp.check('2번 스타팅 올리기', (public.edu_coop_starters_put(current_setting('t.b'), current_setting('t.room')::uuid, '[{"species":25}]'::jsonb)::jsonb ->> 'ok') = 'true');
+select pg_temp.check('둘 다 올리면 준비 완료, 두 사람의 스타팅이 번호 순서로 보인다', (public.edu_coop_run_info(current_setting('t.b'), current_setting('t.room')::uuid)::jsonb ->> 'ready') = 'true'
+  and (public.edu_coop_run_info(current_setting('t.b'), current_setting('t.room')::uuid)::jsonb -> 'starters' -> 0 ->> 'seat') = '1'
+  and (public.edu_coop_run_info(current_setting('t.b'), current_setting('t.room')::uuid)::jsonb -> 'starters' -> 1 -> 'starters' -> 0 ->> 'species') = '25'
+  and (public.edu_coop_run_info(current_setting('t.a'), current_setting('t.room')::uuid)::jsonb ->> 'seed') = (select seed from public.edu_coop_rooms));
+
+-- ===== 협동 배틀: 입력 주고받기
+select pg_temp.check('입력 올리기 (1번)', (public.edu_coop_input_put(current_setting('t.a'), current_setting('t.room')::uuid, 1, 'CommandPhase:0', 5)::jsonb ->> 'id') is not null);
+select pg_temp.check('입력 올리기 (2번)', (public.edu_coop_input_put(current_setting('t.b'), current_setting('t.room')::uuid, 1, 'CommandPhase:1', 1)::jsonb ->> 'ok') = 'true');
+select pg_temp.check('방 사람이 아니면 입력을 올리거나 볼 수 없다', public.edu_coop_input_put(current_setting('t.c'), current_setting('t.room')::uuid, 1, 'x', 5)::jsonb ->> 'error' = 'not a member'
+  and public.edu_coop_input_get(current_setting('t.c'), current_setting('t.room')::uuid, 0)::jsonb ->> 'error' = 'not a member');
+select pg_temp.check('로그인하지 않으면 거부', public.edu_coop_input_put('fake', current_setting('t.room')::uuid, 1, 'x', 5)::jsonb ->> 'error' = 'session not found');
+select pg_temp.check('이상한 버튼 번호나 단계 이름은 거부', public.edu_coop_input_put(current_setting('t.a'), current_setting('t.room')::uuid, 1, 'x', 99)::jsonb ->> 'error' = 'invalid input'
+  and public.edu_coop_input_put(current_setting('t.a'), current_setting('t.room')::uuid, 1, '', 5)::jsonb ->> 'error' = 'invalid input');
+select pg_temp.check('입력은 올린 순서대로, 올린 사람 번호와 함께 돌아온다', (public.edu_coop_input_get(current_setting('t.b'), current_setting('t.room')::uuid, 0)::jsonb -> 'inputs') @> '[{"seat":1,"phase":"CommandPhase:0","button":5},{"seat":2,"phase":"CommandPhase:1","button":1}]'::jsonb
+  and (select (r -> 'inputs' -> 0 ->> 'id')::bigint < (r -> 'inputs' -> 1 ->> 'id')::bigint from (select public.edu_coop_input_get(current_setting('t.a'), current_setting('t.room')::uuid, 0)::jsonb as r) q));
+select pg_temp.check('after 이후의 입력만 돌아온다', jsonb_array_length(public.edu_coop_input_get(current_setting('t.a'), current_setting('t.room')::uuid,
+  (select max(id) from public.edu_coop_inputs))::jsonb -> 'inputs') = 0);
+delete from public.edu_coop_inputs;
+do $$ begin for i in 1..80 loop perform public.edu_coop_input_put(current_setting('t.a'), current_setting('t.room')::uuid, 1, 'CommandPhase:0', 1); end loop; end $$;
+select pg_temp.check('너무 빠르게(10초에 80개 넘게) 올리면 거부', public.edu_coop_input_put(current_setting('t.a'), current_setting('t.room')::uuid, 1, 'CommandPhase:0', 1)::jsonb ->> 'error' = 'too fast');
+select pg_temp.check('다른 사람은 영향받지 않는다', (public.edu_coop_input_put(current_setting('t.b'), current_setting('t.room')::uuid, 1, 'CommandPhase:1', 1)::jsonb ->> 'ok') = 'true');
+delete from public.edu_coop_inputs;
+select pg_temp.check('테이블은 인터넷에서 직접 읽을 수 없다(입력 기록)', not has_table_privilege('anon', 'public.edu_coop_inputs', 'select'));
+
 -- ===== 관문 열기
 select pg_temp.check('관문 열기', (public.edu_coop_gate_open(current_setting('t.a'), current_setting('t.room')::uuid)::jsonb -> 'gate' ->> 'status') = 'CHOOSING');
 select pg_temp.check('관문을 두 번 열어도 하나', (select (public.edu_coop_gate_open(current_setting('t.b'), current_setting('t.room')::uuid)::jsonb -> 'gate' ->> 'status') = 'CHOOSING') and (select count(*) = 1 from public.edu_coop_gates));

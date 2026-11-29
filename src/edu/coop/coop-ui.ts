@@ -94,8 +94,8 @@ export const HELP_LINES = [
 ];
 
 export interface CoopMenuResult {
-  /** 방에서 게임이 시작되었으면 그 방 */
-  started: { state: CoopState } | null;
+  /** 방에서 게임이 시작되었으면 그 방. resume 이 true 이면 저장된 지점에서 이어서 하는 것 */
+  started: { state: CoopState; resume: boolean } | null;
 }
 
 /** 협동 메뉴. 대기실에서 게임이 시작되면 그 상태를 돌려준다. */
@@ -104,6 +104,7 @@ export function showCoopMenu(): Promise<CoopMenuResult> {
     const { root, card } = open();
     const msg = el("div", { class: "ek-msg" });
     const finish = (started: CoopMenuResult["started"]) => closeOverlay(root, () => resolve({ started }));
+    const wasPaused = (s: CoopState) => s.room.status === "PAUSED";
 
     const home = async () => {
       card.replaceChildren(
@@ -139,7 +140,17 @@ export function showCoopMenu(): Promise<CoopMenuResult> {
         }
       };
       make.addEventListener("click", () => guard(() => coopApi.create(nickname())));
-      resume.addEventListener("click", () => guard(() => coopApi.mine()));
+      resume.addEventListener("click", () =>
+        guard(async () => {
+          const mine = await coopApi.mine();
+          if (mine && mine.room.status === "IN_GAME") {
+            // 게임 중이던 방에 다시 들어온 것: 방을 멈춤 상태로 바꾸고, 저장된 지점에서 이어서 시작하게 한다
+            await coopApi.leave(mine.room.id);
+            return coopApi.state(mine.room.id);
+          }
+          return mine;
+        }),
+      );
       join.addEventListener("click", joinForm);
       help.addEventListener("click", helpScreen);
       back.addEventListener("click", () => finish(null));
@@ -195,13 +206,18 @@ export function showCoopMenu(): Promise<CoopMenuResult> {
 
     const lobby = (first: CoopState) => {
       const room = first.room.id;
+      /** 멈춘 방을 이어서 하는 중인지 (게임이 시작되면 저장된 지점에서 이어간다) */
+      const resuming = wasPaused(first);
       const note = el("div", { class: "ek-msg" });
       const players = el("div", { class: "cp-players" });
       const codeBox = el("div", { class: "cp-code" });
       const actions = el("div", { class: "ek-row grow" });
       card.replaceChildren(
-        el("div", { class: "ek-title", text: "대기실" }),
-        el("div", { class: "ek-sub", text: "친구에게 이 코드를 알려 주세요" }),
+        el("div", { class: "ek-title", text: resuming ? "멈춘 협동 게임" : "대기실" }),
+        el("div", {
+          class: "ek-sub",
+          text: resuming ? "두 사람이 모이면 방장이 「이어서 시작」을 눌러요" : "친구에게 이 코드를 알려 주세요",
+        }),
         codeBox,
         players,
         actions,
@@ -288,15 +304,29 @@ export function showCoopMenu(): Promise<CoopMenuResult> {
         });
         const leaveBtn = el("button", { class: "ghost", text: "방 나가기", attrs: { type: "button" } });
         leaveBtn.addEventListener("click", leave);
-        const buttons: HTMLElement[] = [ready];
-        if (me?.host) {
+        const buttons: HTMLElement[] = resuming ? [] : [ready];
+        if (resuming && me?.host) {
+          const resumeBtn = el("button", { class: "go", text: "이어서 시작", attrs: { type: "button" } });
+          resumeBtn.disabled = !(state.members.length === 2 && state.members.every(m => m.online));
+          resumeBtn.addEventListener("click", async () => {
+            try {
+              state = await coopApi.resume(room);
+              stop();
+              finish({ state, resume: true });
+            } catch (e) {
+              note.className = "ek-msg";
+              note.textContent = coopErrorText((e as { code?: string }).code ?? "");
+            }
+          });
+          buttons.push(resumeBtn);
+        } else if (me?.host) {
           const start = el("button", { class: "go", text: "게임 시작", attrs: { type: "button" } });
           start.disabled = !(state.members.length === 2 && state.members.every(m => m.ready));
           start.addEventListener("click", async () => {
             try {
               state = await coopApi.start(room);
               stop();
-              finish({ state });
+              finish({ state, resume: false });
             } catch (e) {
               note.className = "ek-msg";
               note.textContent = coopErrorText((e as { code?: string }).code ?? "");
@@ -314,9 +344,9 @@ export function showCoopMenu(): Promise<CoopMenuResult> {
         s => {
           state = s;
           if (s.room.status === "IN_GAME") {
-            // 방장이 시작했다
+            // 방장이 시작했다 (멈췄던 방이면 저장된 지점에서 이어간다)
             stop();
-            finish({ state: s });
+            finish({ state: s, resume: resuming });
             return;
           }
           if (s.room.status === "CLOSED" || s.room.status === "EXPIRED") {

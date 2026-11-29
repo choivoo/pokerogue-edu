@@ -8989,7 +8989,8 @@ const failOnGroundedCondition: MoveConditionFunc = (_user, target) => !target.ge
 
 const failOnBossCondition: MoveConditionFunc = (_user, target) => !target.isBossImmune();
 
-const failIfSingleBattle: MoveConditionFunc = () => globalScene.currentBattle.double;
+// 같은 편에 짝이 설 수 있는 배틀인지 (협동에서는 아군 쪽과 적 쪽이 다를 수 있다)
+const failIfSingleBattle: MoveConditionFunc = user => globalScene.currentBattle.isDoubleFor(user.isPlayer());
 
 const failIfLastCondition: MoveConditionFunc = () => globalScene.phaseManager.hasPhaseOfType("MovePhase");
 

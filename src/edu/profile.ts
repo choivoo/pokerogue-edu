@@ -24,7 +24,9 @@ export interface LearnerProfile {
   nickname: string;
   /** 내 학교·반·번호·별명·점수가 랭킹에 보이는 것에 선생님·보호자와 함께 동의했는지 */
   rankingConsent: boolean;
-  /** 연습할 단원 (비어 있으면 그 학기 단원 전체) */
+  /** 연습할 단원 번호 (1~6단원 중 하나). 학기마다 단원 이름이 달라서 번호로 기억한다. */
+  unit: number;
+  /** (예전 버전) 연습할 문제 유형 목록. 이제 `unit` 으로 고르며, 예전에 저장된 값을 읽기 위해서만 남겨 두었다. */
   units: string[];
 }
 
@@ -38,6 +40,7 @@ export const DEFAULT_PROFILE: LearnerProfile = {
   studentNo: 1,
   nickname: "",
   rankingConsent: false,
+  unit: 1,
   units: [],
 };
 
@@ -87,6 +90,9 @@ export function validateProfile(p: LearnerProfile): ProfileErrors {
   }
   if (!Number.isInteger(p.studentNo) || p.studentNo < 1 || p.studentNo > 60) {
     e.studentNo = "번호는 1~60 사이로 적어 주세요.";
+  }
+  if (!Number.isInteger(p.unit) || p.unit < 1 || p.unit > 6) {
+    e.unit = "단원을 골라 주세요.";
   }
   if (!Array.isArray(p.units) || p.units.length > 40 || p.units.some(u => typeof u !== "string" || u.length > 40)) {
     e.units = "연습할 단원을 다시 골라 주세요.";

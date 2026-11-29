@@ -160,6 +160,7 @@ export class MathGatePhase extends Phase {
             wave,
             exclude,
             names,
+            unit: profile.unit,
             units: profile.units,
           }),
         scoreFor: ({ level, perfect }) =>
@@ -248,6 +249,7 @@ export class MathGatePhase extends Phase {
                 wave,
                 exclude,
                 names,
+                unit: profile.unit,
                 units: profile.units,
                 rng,
               }),

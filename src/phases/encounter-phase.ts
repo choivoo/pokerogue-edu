@@ -141,7 +141,7 @@ export class EncounterPhase extends BattlePhase {
         }
       }
       const enemyPokemon = globalScene.getEnemyParty()[e];
-      if (e < (battle.double ? 2 : 1)) {
+      if (e < (battle.enemyDouble ? 2 : 1)) {
         enemyPokemon.setX(-66 + enemyPokemon.getFieldPositionOffset()[0]);
         enemyPokemon.fieldSetup(true);
       }
@@ -248,7 +248,7 @@ export class EncounterPhase extends BattlePhase {
         if (battle.isBattleMysteryEncounter()) {
           return false;
         }
-        if (e < (battle.double ? 2 : 1)) {
+        if (e < (battle.enemyDouble ? 2 : 1)) {
           if (battle.battleType === BattleType.WILD) {
             for (const pokemon of globalScene.getField()) {
               applyAbAttrs("PreSummonAbAttr", { pokemon });
@@ -264,7 +264,7 @@ export class EncounterPhase extends BattlePhase {
             enemyPokemon.setVisible(false);
             globalScene.currentBattle.trainer?.tint(0, 0.5);
           }
-          if (battle.double) {
+          if (battle.enemyDouble) {
             enemyPokemon.setFieldPosition(e ? FieldPosition.RIGHT : FieldPosition.LEFT);
           }
         }
@@ -297,6 +297,13 @@ export class EncounterPhase extends BattlePhase {
           // Set weather and terrain before session gets saved
           this.trySetWeatherIfNewBiome();
           this.trySetTerrainIfNewBiome();
+          if (globalScene.coopBattle) {
+            // 협동 판은 개인 저장 칸에 저장하지 않는다 (두 사람의 포켓몬이 한 파티로 섞여 있어서 한 사람의 저장 데이터가 될 수 없다)
+            globalScene.disableMenu = false;
+            this.doEncounter();
+            globalScene.resetSeed();
+            return;
+          }
           // Game syncs to server on waves X1 and X6 (As of 1.2.0)
           globalScene.gameData
             .saveAll(true, battle.waveIndex % 5 === 1 || (globalScene.lastSavePlayTime ?? 0) >= 300)
@@ -392,7 +399,7 @@ export class EncounterPhase extends BattlePhase {
     }
 
     if (globalScene.currentBattle.battleType === BattleType.TRAINER) {
-      if (globalScene.currentBattle.double) {
+      if (globalScene.currentBattle.enemyDouble) {
         return i18next.t("battle:trainerAppearedDouble", {
           trainerName: globalScene.currentBattle.trainer?.getName(TrainerSlot.NONE, true),
         });
@@ -446,7 +453,7 @@ export class EncounterPhase extends BattlePhase {
           this.hideEnemyTrainer();
           const availablePartyMembers = globalScene.getEnemyParty().filter(p => !p.isFainted()).length;
           globalScene.phaseManager.unshiftNew("SummonPhase", 0, false);
-          if (globalScene.currentBattle.double && availablePartyMembers > 1) {
+          if (globalScene.currentBattle.enemyDouble && availablePartyMembers > 1) {
             globalScene.phaseManager.unshiftNew("SummonPhase", 1, false);
           }
           this.end();

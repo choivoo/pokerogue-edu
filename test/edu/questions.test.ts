@@ -83,22 +83,59 @@ describe("국영수 문제: 모든 학기 · 과목 · 수준", () => {
     expect(Object.keys(MATH_GENS).length).toBeGreaterThan(70);
   });
 
-  it("연습할 단원을 고르면 그 단원 문제만 나온다", () => {
+  it("단원을 하나 고르면 그 단원의 문제만 나온다", () => {
     const rng = seeded(99);
-    for (const [subject, grade, semester, units] of [
-      ["math", 5, 1, ["약수와 배수"]],
-      ["math", 5, 1, ["다각형의 넓이", "규칙과 대응"]],
-      ["kor", 5, 1, ["속담"]],
-      ["eng", 4, 2, ["철자", "낱말 분류"]],
+    for (const [subject, grade, semester, unit, cats] of [
+      ["math", 5, 1, 2, ["약수와 배수"]],
+      ["math", 5, 1, 6, ["다각형의 둘레", "다각형의 넓이"]],
+      ["math", 6, 2, 3, ["쌓기나무", "축척"]],
+      ["kor", 5, 1, 3, ["속담"]],
+      ["eng", 4, 2, 3, ["단어 뜻", "철자"]],
     ] as const) {
       for (let i = 0; i < 80; i++) {
-        const q = pickQuestion({ subject, grade, semester, difficulty: "normal", wave: 10, rng, units: [...units] });
-        expect(units, `${subject} ${q.category}`).toContain(q.category);
+        const q = pickQuestion({ subject, grade, semester, difficulty: "normal", wave: 10, rng, unit });
+        expect([...cats], `${subject} ${q.category}`).toContain(q.category);
       }
     }
   });
 
-  it("고른 단원이 그 학기에 없으면 평소처럼 문제를 낸다", () => {
+  it("6학년 2학기 4단원(비례식과 비례배분)은 비례식·비례배분 유형만 나온다", () => {
+    const rng = seeded(4);
+    const seen = new Set<string>();
+    for (let i = 0; i < 300; i++) {
+      const q = pickQuestion({ subject: "math", grade: 6, semester: 2, difficulty: "normal", wave: 20, rng, unit: 4 });
+      seen.add(q.category);
+    }
+    expect([...seen].sort()).toEqual(expect.arrayContaining(["비례식", "비례배분", "비례식의 활용"]));
+    for (const c of seen) {
+      expect([
+        "비례식",
+        "비례식 찾기",
+        "비례배분",
+        "비례식의 활용",
+        "비례식 (소수)",
+        "간단한 자연수의 비",
+        "간단한 자연수의 비 (소수)",
+        "간단한 자연수의 비 (분수)",
+      ]).toContain(c);
+    }
+  });
+
+  it("6학년 2학기 1·2단원(분수·소수의 나눗셈)은 앞 학기의 같은 단원 문제를 가져온다", () => {
+    const rng = seeded(8);
+    for (const [unit, cat] of [
+      [1, "분수의 나눗셈"],
+      [2, "소수의 나눗셈"],
+    ] as const) {
+      for (let i = 0; i < 60; i++) {
+        expect(
+          pickQuestion({ subject: "math", grade: 6, semester: 2, difficulty: "normal", wave: 10, rng, unit }).category,
+        ).toBe(cat);
+      }
+    }
+  });
+
+  it("단원 번호가 이 학기에 없으면(예: 1학년 1학기 6단원) 평소처럼 문제를 낸다", () => {
     const q = pickQuestion({
       subject: "math",
       grade: 1,
@@ -106,9 +143,25 @@ describe("국영수 문제: 모든 학기 · 과목 · 수준", () => {
       difficulty: "easy",
       wave: 1,
       rng: seeded(1),
-      units: ["없는단원"],
+      unit: 6,
     });
     expect(q.subject).toBe("math");
+  });
+
+  it("(예전 방식) 문제 유형 목록으로 고르던 프로필도 그대로 동작한다", () => {
+    const rng = seeded(99);
+    for (let i = 0; i < 40; i++) {
+      const q = pickQuestion({
+        subject: "kor",
+        grade: 5,
+        semester: 1,
+        difficulty: "normal",
+        wave: 10,
+        rng,
+        units: ["속담"],
+      });
+      expect(q.category).toBe("속담");
+    }
   });
 
   it("직전 유형을 되도록 피한다", () => {

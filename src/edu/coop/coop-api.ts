@@ -116,6 +116,77 @@ export function makeCoopApi(getToken: () => string = cookieToken) {
       return { multiplier: Number(res.multiplier ?? 1), floor: Number(res.floor ?? 0) };
     },
     nextFloor: (room: string) => call("edu_coop_next_floor", { p_room: room }),
+    /** 내가 고른 스타팅을 올린다 (한 번만) */
+    async startersPut(room: string, starters: unknown[]): Promise<void> {
+      const res = await rpc<{ ok: boolean; error?: string }>("edu_coop_starters_put", {
+        p_token: token(),
+        p_room: room,
+        p_starters: starters,
+      });
+      if (!res.ok && res.error !== "starters already set") {
+        throw new CoopError(res.error ?? "error");
+      }
+    },
+    /** 같은 판을 만들 정보 (씨앗, 두 사람의 스타팅) */
+    async runInfo(room: string): Promise<unknown> {
+      return rpc<unknown>("edu_coop_run_info", { p_token: token(), p_room: room });
+    },
+    /** 멈춘 방을 이어서 시작 (방장만) */
+    resume: (room: string) => call("edu_coop_resume", { p_room: room }),
+    /** 판 전체의 체크포인트 (층이 시작될 때 저장, 이어하기에서 불러온다) */
+    checkpoint: {
+      async put(room: string, wave: number, data: string): Promise<void> {
+        const res = await rpc<{ ok: boolean; error?: string }>("edu_coop_checkpoint_put", {
+          p_token: token(),
+          p_room: room,
+          p_wave: wave,
+          p_data: data,
+        });
+        if (!res.ok) {
+          throw new CoopError(res.error ?? "error");
+        }
+      },
+      async get(room: string): Promise<{ wave: number; data: string; mySeat: 1 | 2 } | null> {
+        const res = await rpc<{ ok: boolean; error?: string; wave: number | null; data: string | null; mySeat: 1 | 2 }>(
+          "edu_coop_checkpoint_get",
+          { p_token: token(), p_room: room },
+        );
+        if (!res.ok) {
+          throw new CoopError(res.error ?? "error");
+        }
+        return res.data && res.wave ? { wave: res.wave, data: res.data, mySeat: res.mySeat } : null;
+      },
+    },
+    /** 협동 배틀의 입력 주고받기 */
+    inputs: {
+      async put(room: string, input: { mode: number; phase: string; button: number }): Promise<number> {
+        const res = await rpc<{ ok: boolean; error?: string; id?: number }>("edu_coop_input_put", {
+          p_token: token(),
+          p_room: room,
+          p_mode: input.mode,
+          p_phase: input.phase,
+          p_button: input.button,
+        });
+        if (!res.ok || typeof res.id !== "number") {
+          throw new CoopError(res.error ?? "error");
+        }
+        return res.id;
+      },
+      async get(
+        room: string,
+        after: number,
+      ): Promise<{ id: number; seat: 1 | 2; mode: number; phase: string; button: number }[]> {
+        const res = await rpc<{
+          ok: boolean;
+          error?: string;
+          inputs?: { id: number; seat: 1 | 2; mode: number; phase: string; button: number }[];
+        }>("edu_coop_input_get", { p_token: token(), p_room: room, p_after: after });
+        if (!res.ok) {
+          throw new CoopError(res.error ?? "error");
+        }
+        return res.inputs ?? [];
+      },
+    },
   };
 }
 
@@ -145,6 +216,10 @@ export function coopErrorText(code: string): string {
     "reward not claimed": "두 사람 모두 보상을 받은 뒤에 이동할 수 있어요.",
     "already claimed": "이미 받은 보상이에요.",
     "not a member": "이 방의 사람이 아니에요.",
+    "room not paused": "멈춰 있는 방이 아니에요.",
+    "no checkpoint": "저장된 지점이 아직 없어요. 처음부터 새로 시작해 주세요.",
+    "partner offline": "친구가 아직 접속하지 않았어요. 둘 다 접속한 뒤에 이어서 시작할 수 있어요.",
+    "checkpoint too big": "저장 데이터가 너무 커요.",
   };
   return table[code] ?? "협동 서버에서 알 수 없는 오류가 났어요. 잠시 뒤에 다시 해 주세요.";
 }

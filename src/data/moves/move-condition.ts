@@ -103,7 +103,7 @@ export const failTeleportCondition = new MoveCondition(user => {
   // Wild pokemon
 
   // Cannot teleport in double battles (even if last remaining)
-  if (globalScene.currentBattle.double) {
+  if (globalScene.currentBattle.isDoubleFor(user.isPlayer())) {
     return false;
   }
   // If smoke ball / shed tail items are ever added, checks for them should be placed here

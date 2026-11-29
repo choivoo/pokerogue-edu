@@ -192,7 +192,9 @@ export async function initBattleWithEnemyConfig(partyConfig: EnemyPartyConfig): 
     enemyPokemon.leaveField(true, true, true);
   });
   battle.enemyParty = [];
-  battle.double = doubleBattle;
+  // 적 쪽이 두 마리인지. 협동에서는 아군이 항상 두 칸이다.
+  battle.enemyDouble = doubleBattle;
+  battle.double = doubleBattle || globalScene.coopBattle;
 
   // ME levels are modified by an additive value that scales with wave index
   // Base scaling: Every 10 waves, modifier gets +1 level

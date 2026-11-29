@@ -174,6 +174,8 @@ export interface InfoToggle {
 // TODO: Breakup into multiple scenes if possible/practical
 export class BattleScene extends SceneBase {
   public inputController: InputsController;
+  /** 협동 플레이 중인지. 켜져 있으면 아군이 항상 두 칸이고 적 칸 수는 원래 규칙을 따른다. */
+  public coopBattle = false;
   public uiInputs: UiInputs;
 
   public sessionPlayTime: number | null = null;
@@ -773,7 +775,7 @@ export class BattleScene extends SceneBase {
   public getEnemyField(active = false): EnemyPokemon[] {
     const party = this.getEnemyParty();
     return party
-      .slice(0, Math.min(party.length, this.currentBattle?.double ? 2 : 1))
+      .slice(0, Math.min(party.length, this.currentBattle?.enemyDouble ? 2 : 1))
       .filter(p => !active || p.isActive());
   }
 
@@ -1298,6 +1300,12 @@ export class BattleScene extends SceneBase {
       );
     }
     resolved.double = this.checkIsDouble(resolved as NewBattleConstructedProps);
+    // 협동: 아군은 항상 두 칸. 적은 원래 규칙대로 정해진 값(1마리 또는 2마리)을 그대로 쓴다.
+    // (난수는 위에서 이미 같은 순서로 쓰였으므로 싱글/더블 결정은 협동이 아닐 때와 같다)
+    resolved.enemyDouble = resolved.double;
+    if (this.coopBattle) {
+      resolved.double = true;
+    }
 
     const lastBattle: Battle | null = this.currentBattle;
     const maxExpLevel = this.getMaxExpLevel();

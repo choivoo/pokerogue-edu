@@ -793,6 +793,16 @@ export class GameData {
     } as SessionSaveData;
   }
 
+  /** 협동: 지금 판의 체크포인트를 글자로 만든다 (서버에 올려서 이어하기에 쓴다) */
+  public serializeCoopCheckpoint(): string {
+    return JSON.stringify(this.getSessionSaveData(), (_, v: unknown) => (typeof v === "bigint" ? v.toString() : v));
+  }
+
+  /** 협동: 서버에서 받은 체크포인트로 판을 복원한다 */
+  public async loadCoopCheckpoint(json: string): Promise<void> {
+    await this.initSessionFromData(this.parseSessionData(json));
+  }
+
   public async getSession(slotId: number): Promise<SessionSaveData | undefined> {
     // TODO: Do we need this fallback anymore?
     if (slotId < 0) {
