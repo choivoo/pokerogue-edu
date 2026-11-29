@@ -2,6 +2,7 @@
  * 학습 설정 화면: 과목 · 학년/학기 · 난이도 · 학교 · 반 · 번호 · 별명.
  * 새 게임을 시작할 때와 메뉴의 "학습 설정"에서 열린다.
  */
+
 import { DIFFICULTIES, DIFFICULTY_RULES } from "#app/edu/difficulty";
 import {
   manualSchool,
@@ -13,8 +14,8 @@ import {
 } from "#app/edu/neis";
 import { DEFAULT_PROFILE, type LearnerProfile, type School, validateProfile } from "#app/edu/profile";
 import { SUBJECT_NAMES, SUBJECTS, termIndex, termLabel } from "#app/edu/question";
-import { termCategories } from "#app/edu/select";
 import { baseCss, closeOverlay, el, isolateKeys } from "#app/edu/ui-kit";
+import { clampUnit, unitLabel, unitsFor } from "#app/edu/units";
 
 export const SETUP_OVERLAY_ID = "edu-setup-overlay";
 
@@ -38,8 +39,8 @@ const CSS = `${baseCss(SETUP_OVERLAY_ID)}
 #${SETUP_OVERLAY_ID} .su-grid>div>.ek-h:first-child{margin-top:0}
 @media (orientation:portrait){#${SETUP_OVERLAY_ID} .ek-card{width:calc(780 * var(--s))}#${SETUP_OVERLAY_ID} .su-grid{grid-template-columns:1fr}}
 #${SETUP_OVERLAY_ID} button{white-space:nowrap}
-#${SETUP_OVERLAY_ID} .su-unitchips{display:flex;flex-wrap:wrap;gap:calc(6 * var(--s));margin-top:calc(6 * var(--s))}
-#${SETUP_OVERLAY_ID} .su-unitchips button{min-height:calc(46 * var(--s));font-size:calc(24 * var(--s) * var(--f));padding:0 calc(10 * var(--s))}
+#${SETUP_OVERLAY_ID} .su-unitlist{display:grid;grid-template-columns:1fr;gap:calc(6 * var(--s));margin-top:calc(6 * var(--s))}
+#${SETUP_OVERLAY_ID} .su-unitlist button{min-height:calc(50 * var(--s));font-size:calc(26 * var(--s) * var(--f));padding:0 calc(12 * var(--s));text-align:left;white-space:normal;line-height:1.1}
 #${SETUP_OVERLAY_ID} .su-consent{display:flex;gap:calc(10 * var(--s));align-items:flex-start;margin-top:calc(12 * var(--s));padding:calc(10 * var(--s)) calc(12 * var(--s));background:#202840;border-radius:calc(9 * var(--s));font-size:calc(23 * var(--s) * var(--f));line-height:1.25;color:#d8e0ff;cursor:pointer}
 #${SETUP_OVERLAY_ID} .su-consent input{flex:none;width:calc(36 * var(--s));min-width:calc(36 * var(--s));height:calc(36 * var(--s));padding:0;accent-color:#38a048}
 #${SETUP_OVERLAY_ID} select{font-family:inherit;font-size:calc(30 * var(--s) * var(--f));height:calc(58 * var(--s));padding:0 calc(8 * var(--s));color:#f8f8f8;background:#101828;border:calc(4 * var(--s)) solid #6878a8;border-radius:calc(9 * var(--s));min-width:calc(120 * var(--s))}
@@ -114,49 +115,39 @@ export function showSetup(opts: SetupOptions = {}): Promise<LearnerProfile | nul
     card.appendChild(grid);
 
     // #region 과목 · 학년 · 학기
+    // 단원: 1~6단원 중 하나만 고른다. 번호 옆 괄호 안에 대표 단원 이름이 보인다. (예: 1단원 (분수의 나눗셈))
     const units = el("div", { class: "su-units" });
-    const unitToggle = el("button", { class: "su-link", attrs: { type: "button" } });
-    const unitChips = el("div", { class: "su-unitchips" });
-    unitChips.style.display = p.units.length > 0 ? "flex" : "none";
-    unitToggle.addEventListener("click", () => {
-      unitChips.style.display = unitChips.style.display === "none" ? "flex" : "none";
-    });
-    const refreshToggle = () => {
-      unitToggle.textContent =
-        p.units.length > 0
-          ? `연습할 단원: ${p.units.length}개 골랐어요 (눌러서 바꾸기)`
-          : "연습할 단원 고르기 (고르지 않으면 모두 나와요)";
-    };
+    const unitList = el("div", { class: "su-unitlist", attrs: { role: "radiogroup", "aria-label": "연습할 단원" } });
     let unitKey = "";
-    /** 과목·학년·학기가 바뀌면 단원 목록을 새로 만들고, 골라 둔 단원은 비운다 */
+    /** 과목·학년·학기가 바뀌면 그 학기의 단원 목록을 새로 만든다. 고른 번호가 없으면 1단원. */
     const renderUnits = () => {
       const term = termIndex(p.grade, p.semester);
       const key = `${p.subject}|${term}`;
-      const cats = termCategories(p.subject, term);
+      const list = unitsFor(p.subject, term);
+      p.unit = clampUnit(p.subject, term, p.unit);
+      p.units = []; // 예전 방식(문제 유형 여러 개 고르기)은 쓰지 않는다
       if (key !== unitKey) {
-        if (unitKey !== "") {
-          p.units = [];
-        }
         unitKey = key;
-        unitChips.replaceChildren();
-        for (const c of cats) {
-          const b = el("button", { class: "ghost", text: c, attrs: { type: "button", "data-unit": c } });
-          b.addEventListener("click", () => {
-            p.units = p.units.includes(c) ? p.units.filter(u => u !== c) : [...p.units, c];
-            for (const x of Array.from(unitChips.children) as HTMLElement[]) {
-              x.classList.toggle("on", p.units.includes(x.dataset.unit ?? ""));
-            }
-            refreshToggle();
+        unitList.replaceChildren();
+        for (const u of list) {
+          const b = el("button", {
+            class: "ghost su-unit",
+            text: unitLabel(u),
+            attrs: { type: "button", role: "radio", "data-unit-no": String(u.no) },
           });
-          unitChips.appendChild(b);
+          b.addEventListener("click", () => {
+            p.unit = u.no;
+            renderUnits();
+          });
+          unitList.appendChild(b);
         }
       }
-      p.units = p.units.filter(u => cats.includes(u));
-      for (const x of Array.from(unitChips.children) as HTMLElement[]) {
-        x.classList.toggle("on", p.units.includes(x.dataset.unit ?? ""));
+      for (const x of Array.from(unitList.children) as HTMLElement[]) {
+        const on = Number(x.dataset.unitNo) === p.unit;
+        x.classList.toggle("on", on);
+        x.setAttribute("aria-checked", on ? "true" : "false");
       }
-      units.textContent = `${SUBJECT_NAMES[p.subject]} ${termLabel(term)} 단원 ${cats.length}개 (교과서와 다르면 직접 골라요)`;
-      refreshToggle();
+      units.textContent = `${SUBJECT_NAMES[p.subject]} ${termLabel(term)} · 연습할 단원을 하나 골라요 (교과서 단원은 참고용이에요)`;
     };
     const onChange = () => {
       renderUnits();
@@ -190,13 +181,13 @@ export function showSetup(opts: SetupOptions = {}): Promise<LearnerProfile | nul
     );
     semRow.style.marginTop = "calc(8 * var(--s))";
     left.appendChild(semRow);
+    left.appendChild(el("div", { class: "ek-h", text: "3. 단원" }));
     left.appendChild(units);
-    left.appendChild(unitToggle);
-    left.appendChild(unitChips);
+    left.appendChild(unitList);
     // #endregion
 
     // #region 난이도
-    left.appendChild(el("div", { class: "ek-h", text: "3. 난이도" }));
+    left.appendChild(el("div", { class: "ek-h", text: "4. 난이도" }));
     left.appendChild(
       choiceRow(
         DIFFICULTIES,
@@ -212,7 +203,7 @@ export function showSetup(opts: SetupOptions = {}): Promise<LearnerProfile | nul
     // #region 학교 · 반 · 번호
     const idBox = el("div");
     if (!opts.lockIdentity) {
-      idBox.appendChild(el("div", { class: "ek-h", text: "4. 우리 학교 · 반" }));
+      idBox.appendChild(el("div", { class: "ek-h", text: "5. 우리 학교 · 반" }));
       const chosen = el("div", { class: "su-chosen" });
       const searchRow = el("div", { class: "ek-row" });
       const searchInput = el("input", {
@@ -466,7 +457,7 @@ export function showSetup(opts: SetupOptions = {}): Promise<LearnerProfile | nul
         msg.textContent = first;
         return;
       }
-      finish({ ...p, className: p.className.trim(), nickname: p.nickname.trim() });
+      finish({ ...p, className: p.className.trim(), nickname: p.nickname.trim(), units: [] });
     });
     cancel?.addEventListener("click", () => finish(null));
 

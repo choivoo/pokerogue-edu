@@ -41,6 +41,7 @@ describe("학습 설정 화면", () => {
     clickText(SETUP_OVERLAY_ID, "2학기");
     clickText(SETUP_OVERLAY_ID, "익스트림");
     expect(setup(".su-units").textContent).toContain("국어 5학년 2학기");
+    expect(all(SETUP_OVERLAY_ID, ".su-unit").length).toBe(6);
     expect(setup(".su-desc").textContent).toContain("익스트림");
     expect(setup(".su-desc").textContent).toContain("힌트 없음");
     const on = all(SETUP_OVERLAY_ID, "button.on").map(b => b.textContent);
@@ -170,8 +171,69 @@ describe("학습 설정 화면", () => {
     pending.push(p3);
   });
 
-  it("연습할 단원 고르기: 단원을 골라 저장하고, 과목·학년이 바뀌면 비워진다", async () => {
+  it("단원 고르기: 1~6단원 중 하나만 고르고, 번호 옆 괄호에 대표 단원 이름이 보인다", async () => {
     const base: LearnerProfile = {
+      ...DEFAULT_PROFILE,
+      subject: "math",
+      grade: 6,
+      semester: 2,
+      school: SCHOOLS[0],
+      className: "2",
+      studentNo: 5,
+    };
+    const p = showSetup({ initial: base, search: async () => [] });
+    // 예전의 "연습할 단원 고르기" 칩(여러 개 고르기)은 없다
+    expect(all(SETUP_OVERLAY_ID, ".su-unitchips")).toHaveLength(0);
+    const labels = all(SETUP_OVERLAY_ID, ".su-unit").map(b => b.textContent);
+    expect(labels).toEqual([
+      "1단원 (분수의 나눗셈)",
+      "2단원 (소수의 나눗셈)",
+      "3단원 (공간과 입체)",
+      "4단원 (비례식과 비례배분)",
+      "5단원 (원의 넓이)",
+      "6단원 (원기둥, 원뿔, 구)",
+    ]);
+    // 처음에는 1단원이 골라져 있고, 항상 하나만 골라진다
+    const selected = () => all(SETUP_OVERLAY_ID, ".su-unit.on").map(b => b.textContent);
+    expect(selected()).toEqual(["1단원 (분수의 나눗셈)"]);
+    clickText(SETUP_OVERLAY_ID, "4단원");
+    expect(selected()).toEqual(["4단원 (비례식과 비례배분)"]);
+    clickText(SETUP_OVERLAY_ID, "5단원");
+    expect(selected()).toEqual(["5단원 (원의 넓이)"]);
+    clickText(SETUP_OVERLAY_ID, "4단원");
+    clickText(SETUP_OVERLAY_ID, "저장하고 시작");
+    await vi.advanceTimersByTimeAsync(400);
+    const saved = (await p) as LearnerProfile;
+    expect(saved.unit).toBe(4);
+    expect(saved.units).toEqual([]);
+  });
+
+  it("단원 고르기: 학년·학기·과목이 바뀌면 그 학기 단원 목록으로 바뀌고, 없는 번호는 1단원이 된다", async () => {
+    const base: LearnerProfile = {
+      ...DEFAULT_PROFILE,
+      subject: "math",
+      grade: 6,
+      semester: 2,
+      unit: 6,
+      school: SCHOOLS[0],
+      className: "2",
+      studentNo: 5,
+    };
+    const p = showSetup({ initial: base, search: async () => [] });
+    expect(all(SETUP_OVERLAY_ID, ".su-unit.on").map(b => b.textContent)).toEqual(["6단원 (원기둥, 원뿔, 구)"]);
+    clickText(SETUP_OVERLAY_ID, "1"); // 1학년 2학기: 6단원까지 있다
+    clickText(SETUP_OVERLAY_ID, "1학기"); // 1학년 1학기: 5단원까지 → 6단원은 없으니 1단원
+    const labels = all(SETUP_OVERLAY_ID, ".su-unit").map(b => b.textContent);
+    expect(labels).toHaveLength(5);
+    expect(labels[0]).toBe("1단원 (9까지의 수)");
+    expect(all(SETUP_OVERLAY_ID, ".su-unit.on").map(b => b.textContent)).toEqual(["1단원 (9까지의 수)"]);
+    clickText(SETUP_OVERLAY_ID, "저장하고 시작");
+    await vi.advanceTimersByTimeAsync(400);
+    expect(((await p) as LearnerProfile).unit).toBe(1);
+  });
+
+  it("예전에 저장된 프로필(단원 번호 없이 문제 유형 목록만 있는 것)을 열어도 1단원으로 열리고 목록은 비워진다", async () => {
+    const legacy = {
       ...DEFAULT_PROFILE,
       subject: "math",
       grade: 5,
@@ -179,31 +241,16 @@ describe("학습 설정 화면", () => {
       school: SCHOOLS[0],
       className: "2",
       studentNo: 5,
-    };
-    const p = showSetup({ initial: base, search: async () => [] });
-    expect(setup(".su-unitchips").style.display).toBe("none");
-    expect(setup(".su-link").textContent).toContain("연습할 단원 고르기");
-    (all(SETUP_OVERLAY_ID, ".su-link")[0] as HTMLElement).click(); // 단원 목록 열기
-    expect(setup(".su-unitchips").style.display).not.toBe("none");
-    const chips = all(SETUP_OVERLAY_ID, ".su-unitchips button");
-    expect(chips.length).toBeGreaterThanOrEqual(5);
-    const names = chips.map(c => c.textContent);
-    expect(names).toContain("약수와 배수");
-    chips.find(c => c.textContent === "약수와 배수")!.click();
-    chips.find(c => c.textContent === "다각형의 넓이")!.click();
-    expect(setup(".su-link").textContent).toContain("2개");
+      units: ["약수와 배수"],
+    } as LearnerProfile;
+    delete (legacy as { unit?: number }).unit;
+    const p = showSetup({ initial: legacy, search: async () => [] });
+    expect(all(SETUP_OVERLAY_ID, ".su-unit.on").map(b => b.textContent)).toEqual(["1단원 (자연수의 혼합 계산)"]);
     clickText(SETUP_OVERLAY_ID, "저장하고 시작");
     await vi.advanceTimersByTimeAsync(400);
-    expect(((await p) as LearnerProfile).units).toEqual(["약수와 배수", "다각형의 넓이"]);
-
-    // 학년을 바꾸면 고른 단원이 비워진다
-    const p2 = showSetup({ initial: { ...base, units: ["약수와 배수"] }, search: async () => [] });
-    expect(setup(".su-link").textContent).toContain("1개");
-    clickText(SETUP_OVERLAY_ID, "6");
-    expect(setup(".su-link").textContent).toContain("연습할 단원 고르기");
-    clickText(SETUP_OVERLAY_ID, "저장하고 시작");
-    await vi.advanceTimersByTimeAsync(400);
-    expect(((await p2) as LearnerProfile).units).toEqual([]);
+    const saved = (await p) as LearnerProfile;
+    expect(saved.unit).toBe(1);
+    expect(saved.units).toEqual([]);
   });
 
   it("입력 칸에서 누른 키가 게임(window)까지 올라가지 않는다", () => {

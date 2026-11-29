@@ -4,6 +4,7 @@ import { KOR_GENS, KOR_TERMS } from "#app/edu/bank-korean";
 import { type Difficulty, levelForWave } from "#app/edu/difficulty";
 import { MATH_GENS, MATH_TERMS } from "#app/edu/math-curriculum";
 import { type Level, type Question, type Subject, termIndex } from "#app/edu/question";
+import { type UnitDef, unitByNo } from "#app/edu/units";
 import { generateProblemOfKind, type MathProblem, POOLS, pick, type Rng, randInt } from "#app/math/math-problems";
 import { formatProblem } from "#app/math/math-text";
 
@@ -19,7 +20,9 @@ export interface PickOptions {
   exclude?: string | undefined;
   /** 파티 포켓몬 이름 (비례배분 문제에 쓴다) */
   names?: string[];
-  /** 연습할 단원 (비어 있으면 그 학기 단원 전체) */
+  /** 연습할 단원 번호 (1~6단원 중 하나). 없으면 그 학기 문제 전체. */
+  unit?: number | undefined;
+  /** (예전 방식) 연습할 문제 유형. `unit` 이 있으면 쓰지 않는다. */
   units?: string[];
 }
 
@@ -61,6 +64,29 @@ function makeForTerm(subject: Subject, term: number, level: Level, rng: Rng, nam
   return KOR_GENS[pick(rng, KOR_TERMS[term])](rng, level, term);
 }
 
+/** 단원에 속한 문제 하나 (그 단원의 문제 유형이 나올 때까지 만들어 본다). 직전과 같은 유형은 되도록 피한다. */
+function pickFromUnit(
+  subject: Subject,
+  def: UnitDef,
+  level: Level,
+  rng: Rng,
+  names: string[],
+  exclude: string | undefined,
+): Question | undefined {
+  let fallback: Question | undefined;
+  for (let i = 0; i < 200; i++) {
+    const entry = pick(rng, def.picks);
+    const q = makeForTerm(subject, entry.term, level, rng, names);
+    if (entry.categories.includes(q.category)) {
+      if (q.kind !== exclude) {
+        return q;
+      }
+      fallback = q;
+    }
+  }
+  return fallback;
+}
+
 /**
  * 문제를 뽑는다.
  * - 대부분(약 80%)은 지금 학기 문제, 나머지는 한두 학기 전 복습 문제
@@ -72,6 +98,16 @@ export function pickQuestion(opts: PickOptions): Question {
   const current = termIndex(opts.grade, opts.semester);
   const level = levelForWave(opts.wave, opts.difficulty);
   const names = opts.names ?? [];
+  // 단원 하나를 골랐으면 그 단원의 문제만 낸다 (복습 문제는 섞지 않는다)
+  if (opts.unit !== undefined && opts.unit > 0) {
+    const def = unitByNo(opts.subject, current, opts.unit);
+    if (def) {
+      const fromUnit = pickFromUnit(opts.subject, def, level, rng, names, opts.exclude);
+      if (fromUnit) {
+        return fromUnit;
+      }
+    }
+  }
   const units = opts.units ?? [];
   if (units.length > 0) {
     let fallback: Question | undefined;

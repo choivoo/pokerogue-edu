@@ -19,6 +19,8 @@ describe("키 연타 방지 (키를 뗀 신호를 놓쳐도 같은 키가 끝없
   });
   beforeEach(() => {
     game = new GameManager(phaserGame);
+    // 다른 시험이 남긴 화면 상태(명령 화면 등)가 이 시험의 키 입력에 반응하지 않게 한다
+    vi.spyOn(game.scene.ui, "processInput").mockReturnValue(true);
     vi.useFakeTimers();
   });
   afterEach(() => {
