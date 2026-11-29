@@ -210,3 +210,30 @@ export function stopCoopBattle(): void {
     // 게임이 아직 없으면 할 일이 없다
   }
 }
+
+/** 지금 층의 체크포인트를 서버에 올린다 (실패해도 게임은 계속된다) */
+export function uploadCoopCheckpoint(wave: number): void {
+  const session = current;
+  if (!session) {
+    return;
+  }
+  try {
+    const data = globalScene.gameData.serializeCoopCheckpoint();
+    void coopApi.checkpoint.put(session.room, wave, data).catch(e => console.warn("협동 체크포인트 저장 실패", e));
+  } catch (e) {
+    console.warn("협동 체크포인트 만들기 실패", e);
+  }
+}
+
+/** 판이 끝났을 때(전멸 · 200층 클리어) 서버에 알리고 입력 동기화를 멈춘다 */
+export async function finishCoopBattle(victory: boolean): Promise<void> {
+  const session = current;
+  stopCoopBattle();
+  if (session) {
+    try {
+      await coopApi.finish(session.room, victory);
+    } catch (e) {
+      console.warn("협동 종료 알림 실패", e);
+    }
+  }
+}

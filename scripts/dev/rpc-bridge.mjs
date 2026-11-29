@@ -156,6 +156,11 @@ const FUNCTIONS = {
     ["p_token", "text"],
     ["p_room", "uuid"],
   ],
+  edu_coop_finish: [
+    ["p_token", "text"],
+    ["p_room", "uuid"],
+    ["p_victory", "bool"],
+  ],
 };
 
 const lit = v => `'${String(v).replaceAll("'", "''").replaceAll("\0", "")}'`;

@@ -1,5 +1,7 @@
 import { pokerogueApi } from "#api/api";
 import { clientSessionId } from "#app/account";
+import { finishCoopBattle } from "#app/edu/coop/coop-battle";
+import { clearCoopRunRequest, endCoopSession } from "#app/edu/coop/coop-session";
 import { audioManager } from "#app/global-audio-manager";
 import { globalScene } from "#app/global-scene";
 import { settings } from "#app/global-settings-manager";
@@ -49,6 +51,11 @@ export class GameOverPhase extends BattlePhase {
     super.start();
 
     globalScene.phaseManager.hideAbilityBar();
+
+    if (globalScene.coopBattle) {
+      this.handleCoopGameOver();
+      return;
+    }
 
     // Failsafe if players somehow skip floor 200 in classic mode
     if (globalScene.gameMode.isClassic && globalScene.currentBattle.waveIndex > 200) {
@@ -145,6 +152,32 @@ export class GameOverPhase extends BattlePhase {
         awardRibbonsToSpeciesLine(species.speciesId, ribbonFlags as RibbonFlag);
       }
     }
+  }
+
+  /**
+   * 협동 판의 끝: 두 사람의 포켓몬이 한 파티로 섞여 있어서 개인 저장·기록·도감 보상은 건드리지 않고,
+   * 서버에 끝났음을 알린 뒤 타이틀로 돌아간다.
+   */
+  private handleCoopGameOver(): void {
+    const victory = this.isVictory || globalScene.currentBattle.waveIndex > 200;
+    void finishCoopBattle(victory).then(() => {
+      endCoopSession();
+      clearCoopRunRequest();
+      globalScene.ui.showText(
+        victory ? "협동 클리어! 두 사람이 함께 200층을 넘었어요! 🎉" : "두 사람 모두 쓰러졌어요… 다시 도전해요!",
+        null,
+        () => {
+          globalScene.time.delayedCall(1500, () => {
+            globalScene.reset();
+            globalScene.phaseManager.clearPhaseQueue();
+            globalScene.phaseManager.unshiftNew("TitlePhase");
+            this.end();
+          });
+        },
+        null,
+        true,
+      );
+    });
   }
 
   handleGameOver(): void {

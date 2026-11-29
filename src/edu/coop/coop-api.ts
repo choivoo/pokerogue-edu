@@ -131,6 +131,10 @@ export function makeCoopApi(getToken: () => string = cookieToken) {
     async runInfo(room: string): Promise<unknown> {
       return rpc<unknown>("edu_coop_run_info", { p_token: token(), p_room: room });
     },
+    /** 판이 끝났음을 알린다 (전멸이면 false, 200층 클리어면 true) */
+    async finish(room: string, victory: boolean): Promise<void> {
+      await rpc("edu_coop_finish", { p_token: token(), p_room: room, p_victory: victory });
+    },
     /** 멈춘 방을 이어서 시작 (방장만) */
     resume: (room: string) => call("edu_coop_resume", { p_room: room }),
     /** 판 전체의 체크포인트 (층이 시작될 때 저장, 이어하기에서 불러온다) */
