@@ -57,6 +57,14 @@ jobs:
           psql -v ON_ERROR_STOP=1 -q -f supabase/schema.sql
       - name: 서버 함수 동작 검사
         run: psql -v ON_ERROR_STOP=1 -q -f test/edu/sql/schema-test.sql
+      - name: 협동 서버 적용 (두 번 실행해도 안전해야 함)
+        run: |
+          psql -v ON_ERROR_STOP=1 -q -f supabase/coop.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/coop.sql
+      - name: 협동 서버 함수 동작 검사 (방 · 참가 · 문제 관문 · 보상 배율)
+        run: psql -v ON_ERROR_STOP=1 -q -f test/edu/sql/coop-test.sql
+      - name: 동시에 참가해도 방 인원은 2명 (경쟁 조건 검사)
+        run: bash test/edu/sql/coop-race.sh
 
   build:
     name: 빌드
@@ -77,6 +85,11 @@ jobs:
           VITE_SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
           # (선택) 학교 검색 인증키: 있으면 한 번에 많은 학교를 불러온다. 없어도 "더 보기"로 검색할 수 있다.
           VITE_NEIS_KEY: ${{ vars.NEIS_KEY }}
+      - name: 배포 구조 확인 (공식 사이트 / 와 게임 /play/)
+        run: |
+          test -f dist/index.html && grep -q "공식 사이트" dist/index.html
+          test -f dist/play/index.html && test -d dist/play/images
+          test -f dist/media/gate.png
       - name: 용량 확인 (GitHub Pages 최대 1GB)
         run: du -sh dist
       - uses: actions/configure-pages@v5

@@ -14,6 +14,8 @@ interface ImportMetaEnv {
   readonly VITE_BYPASS_TUTORIAL?: "0" | "1";
   /** "1"이면 서버 대신 브라우저 안의 계정 서버(IndexedDB)를 쓴다 (GitHub Pages 배포용) */
   readonly VITE_LOCAL_SERVER?: "0" | "1";
+  /** 협동 플레이를 켠다 (협동 배틀이 완성되기 전까지는 끈다) */
+  readonly VITE_COOP?: "0" | "1";
   /** 랭킹 서버(Supabase) 주소와 공개(anon) 키. 비어 있으면 이 기기 기록만 보여 준다 */
   readonly VITE_SUPABASE_URL?: string;
   readonly VITE_SUPABASE_ANON_KEY?: string;

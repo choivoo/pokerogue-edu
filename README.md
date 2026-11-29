@@ -4,7 +4,8 @@
 
 ### 포켓몬을 키우며 **국어 · 영어 · 수학**을 풀어 다음 층으로 올라가는 학습 로그라이크
 
-[![플레이하기](https://img.shields.io/badge/▶️%20플레이하기-GitHub%20Pages-38a048?style=for-the-badge)](https://choivoo.github.io/pokerogue-edu/)
+[![공식 사이트](https://img.shields.io/badge/🌐%20공식%20사이트-소개·시작하기-5aa0ff?style=for-the-badge)](https://choivoo.github.io/pokerogue-edu/)
+[![플레이하기](https://img.shields.io/badge/▶️%20바로%20플레이-로그인부터%20시작-38a048?style=for-the-badge)](https://choivoo.github.io/pokerogue-edu/play/)
 [![license](https://img.shields.io/badge/license-AGPL--3.0-blue?style=for-the-badge)](LICENSE)
 [![base](https://img.shields.io/badge/base-PokéRogue%20beta-e04038?style=for-the-badge)](https://github.com/pagefaultgames/pokerogue)
 [![grade](https://img.shields.io/badge/대상-초등학생-f8c030?style=for-the-badge)](#-학습-설정)
@@ -20,6 +21,7 @@
 
 ## 📚 목차
 
+- [공식 사이트와 주소](#-공식-사이트와-주소)
 - [한눈에 보기](#-한눈에-보기)
 - [스크린샷](#-스크린샷)
 - [게임 흐름](#게임-흐름)
@@ -40,6 +42,28 @@
 - [기여하기](#-기여하기)
 - [바뀐 파일](#바뀐-파일)
 - [크레딧 · 라이선스](#-크레딧--라이선스)
+
+---
+
+## 🌐 공식 사이트와 주소
+
+| | 주소 | 내용 |
+| --- | --- | --- |
+| **공식 사이트** | <https://choivoo.github.io/pokerogue-edu/> | 소개, 시작하는 법, 우리 반 함께하기, 도움말, 안전 안내. 친구들에게는 **이 주소**를 알려 주세요. |
+| **게임** | <https://choivoo.github.io/pokerogue-edu/play/> | 공식 사이트의 「플레이하기」를 누르면 열려요. **회원가입 / 로그인 화면부터** 시작해요. |
+| 서버 점검 | <https://choivoo.github.io/pokerogue-edu/play/?diag> | 서버 연결이 안 될 때 원인을 알려 주는 화면 |
+
+- 공식 사이트(`site/`)는 정적인 소개 페이지이고, 게임은 `/play/` 아래에 따로 들어 있어요. 빌드할 때 `scripts/pages/assemble-site.mjs` 가 두 가지를 알맞은 자리에 놓아요.
+- 예전 주소(루트)로 게임을 열던 계정과 세이브는 **그대로 이어져요.** (같은 도메인의 같은 저장소를 쓰기 때문이에요)
+
+### 우리 반 친구들과 같이 쓰기 (예: 6명)
+
+1. 친구들에게 **공식 사이트 주소**를 알려 줘요. 각자 「플레이하기」 → 「등록」으로 아이디(2~16글자)와 비밀번호(6글자 이상)를 만들어요.
+2. 학습 설정에서 **같은 학교, 같은 학년, 같은 반**을 똑같이 고르고, **번호는 서로 다르게**, 별명은 실명이 아닌 것으로 정해요.
+3. **랭킹 동의**를 체크하면 「랭킹 → 우리 반」에서 다 같이 순위를 볼 수 있어요.
+4. 과목은 각자 달라도 돼요. (한 친구는 수학, 다른 친구는 영어도 가능)
+
+> 서버(Supabase 무료 요금제)와 GitHub Pages 는 반 친구 6명이 동시에 써도 충분해요. 한 시간에 새 계정은 300명까지 만들 수 있게 막아 두었어요.
 
 ---
 
@@ -265,7 +289,10 @@ pnpm test                            # 원본 게임 테스트 전체
 | `src/tutorial.ts`, `index.html` | 처음 접속 안내(외부 주소 제거), 제목 |
 | `src/api/local-server.ts`, `remote-server.ts` | 브라우저 계정 서버 / 서버(Supabase) 계정 서버 |
 | `.env.pages`, `scripts/pages/*`, `.github/workflows/deploy-pages.yml` | GitHub Pages 배포 |
-| `test/edu/*`, `test/math/*`, `test/edu/sql/*` | 테스트 (서버 함수 검사 SQL 포함) |
+| `site/*`, `scripts/pages/assemble-site.mjs` | 공식 소개 사이트(`/`), 게임을 `/play/` 로 옮겨 담는 빌드 단계 |
+| `src/inputs-controller.ts`, `src/edu/ui-kit.ts` | 키 연타 방지 (자동 반복 제한, 키 뗌 신호 전달, 화면을 열고 닫을 때 키 풀기) |
+| `supabase/coop.sql`, `src/edu/coop/*` | 협동 서버와 규칙 · 화면 ([설명](docs/협동-플레이.md)) |
+| `test/edu/*`, `test/math/*`, `test/edu/sql/*` | 테스트 (서버 함수 검사 SQL, 협동 SQL · 동시 참가 시험 포함) |
 
 ## 👩‍🏫 선생님을 위한 안내
 
@@ -313,6 +340,11 @@ Safari 는 7일 동안 방문하지 않은 사이트의 저장 공간을 지울 
 - 게임 모드는 **클래식만** 있어요. (다른 모드는 제거)
 - 외부 커뮤니티 · Discord · Google 로그인 링크는 **숨겼어요.**
 
+**Q. 키를 안 눌렀는데 Enter 가 계속 눌려요 (따따따).**
+최신 버전에서 고쳤어요. 원인은 "키를 뗐다"는 신호를 게임이 놓치면 같은 키가 끝없이 눌린 것으로 처리되던 것이었어요.
+지금은 확인·취소·메뉴 키는 **누르고 있어도 한 번만** 눌리고, 방향키는 길게 눌러도 약 10초 뒤 자동으로 멈추며, 화면(랭킹·문제 관문·보상 등)을 열고 닫을 때 눌린 키를 모두 풀어 줘요.
+페이지를 새로고침해도 계속되면 키보드 키가 걸려 있는지 확인하고 알려 주세요.
+
 **Q. 점수 조작은 막혀 있나요?**
 서버가 한 번에 올릴 수 있는 점수, 올리는 간격, 한 시간 상한을 제한합니다. 완벽하지는 않으니 같은 반 친구끼리 즐기는 용도로 써 주세요.
 
@@ -348,6 +380,9 @@ Safari 는 7일 동안 방문하지 않은 사이트의 저장 공간을 지울 
 - [x] 서버 계정 (회원가입 · 로그인 · 기기 사이 동기화)
 - [x] 점수 조작 방지 (서버 함수 기반)
 - [x] 아이패드 화면 대응, `?diag` 서버 점검 화면
+- [x] 공식 소개 사이트 (`/`) 와 게임(`/play/`) 분리
+- [x] 키 연타(Enter 가 계속 눌림) 방지
+- [ ] 협동 플레이 (방 · 문제 관문 · 보상 배율까지 완료, **협동 배틀은 개발 중** — [상태](docs/COOP-STATUS.md))
 - [ ] 선생님용 학급 관리 화면 (반 학생 목록 · 진도 확인)
 - [ ] 과목별 학습 리포트 (맞힌 단원 · 틀린 단원 그래프)
 - [ ] 문제 추가 편집 도구 (선생님이 직접 문제 추가)

@@ -38,6 +38,8 @@ export class PokerogueAccountApi extends ApiBase {
    * @returns An error message if something went wrong
    */
   public async register(registerData: AccountRegisterRequest): Promise<string | null> {
+    // 이전 요청의 오류가 이번 안내에 섞이지 않게 비운다
+    backend.lastError = "";
     try {
       const response = await this.doPost("/account/register", registerData, "form-urlencoded");
 

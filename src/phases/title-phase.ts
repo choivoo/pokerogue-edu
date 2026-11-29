@@ -1,6 +1,8 @@
 import { pokerogueApi } from "#api/api";
 import { loggedInUser } from "#app/account";
+import { showCoopMenu } from "#app/edu/coop/coop-ui";
 import { getActiveProfile, setActiveProfile } from "#app/edu/profile";
+import { isCoopEnabled } from "#app/edu/version";
 import { getGameMode } from "#app/game-mode";
 import { audioManager } from "#app/global-audio-manager";
 import { timedEventManager } from "#app/global-event-manager";
@@ -125,6 +127,29 @@ export class TitlePhase extends Phase {
           return true;
         },
       },
+      ...(isCoopEnabled()
+        ? [
+            {
+              label: "협동 플레이 (CO-OP)",
+              handler: () => {
+                ui.setMode(UiMode.MESSAGE);
+                ui.clearText();
+                showCoopMenu().then(({ started }) => {
+                  if (started) {
+                    // 방과 대기실, 문제 관문, 보상 배율은 준비되어 있지만
+                    // 두 사람이 함께 싸우는 협동 배틀(2 대 1 · 2 대 2)은 아직 이 버전에 들어 있지 않다.
+                    // 가짜로 시작하지 않고 솔직하게 알려 준다.
+                    mathGateHooks.coopWait("협동 배틀(2 대 1 · 2 대 2)은 아직 준비 중이에요. 방은 저장되어 있어요.");
+                    setTimeout(() => mathGateHooks.coopWait(null), 6000);
+                  }
+                  globalScene.phaseManager.toTitleScreen();
+                  super.end();
+                });
+                return true;
+              },
+            },
+          ]
+        : []),
       {
         label: i18next.t("menu:loadGame"),
         handler: () => {

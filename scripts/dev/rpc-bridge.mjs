@@ -68,6 +68,59 @@ const FUNCTIONS = {
     ["p_perfect", "bool"],
   ],
   edu_player_count: [],
+  // 협동 (supabase/coop.sql)
+  edu_coop_create: [
+    ["p_token", "text"],
+    ["p_version", "text"],
+    ["p_nickname", "text"],
+  ],
+  edu_coop_join: [
+    ["p_token", "text"],
+    ["p_code", "text"],
+    ["p_version", "text"],
+    ["p_nickname", "text"],
+  ],
+  edu_coop_mine: [["p_token", "text"]],
+  edu_coop_state: [
+    ["p_token", "text"],
+    ["p_room", "uuid"],
+  ],
+  edu_coop_ready: [
+    ["p_token", "text"],
+    ["p_room", "uuid"],
+    ["p_ready", "bool"],
+    ["p_learning", "jsonb"],
+  ],
+  edu_coop_leave: [
+    ["p_token", "text"],
+    ["p_room", "uuid"],
+  ],
+  edu_coop_start: [
+    ["p_token", "text"],
+    ["p_room", "uuid"],
+  ],
+  edu_coop_gate_open: [
+    ["p_token", "text"],
+    ["p_room", "uuid"],
+  ],
+  edu_coop_gate_choose: [
+    ["p_token", "text"],
+    ["p_room", "uuid"],
+    ["p_choice", "text"],
+  ],
+  edu_coop_gate_submit: [
+    ["p_token", "text"],
+    ["p_room", "uuid"],
+    ["p_attempts", "int"],
+  ],
+  edu_coop_reward_claim: [
+    ["p_token", "text"],
+    ["p_room", "uuid"],
+  ],
+  edu_coop_next_floor: [
+    ["p_token", "text"],
+    ["p_room", "uuid"],
+  ],
 };
 
 const lit = v => `'${String(v).replaceAll("'", "''").replaceAll("\0", "")}'`;
@@ -84,6 +137,9 @@ function sqlArg(value, kind) {
   }
   if (kind === "jsonb") {
     return `${lit(JSON.stringify(value))}::jsonb`;
+  }
+  if (kind === "uuid") {
+    return `${lit(value)}::uuid`;
   }
   return lit(value);
 }

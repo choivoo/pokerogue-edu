@@ -5,6 +5,7 @@
  */
 import { authHeaders, backend, isSafeUrl, isSecretKey, normalizeKey, normalizeUrl } from "#app/edu/backend";
 import { baseCss, closeOverlay, el, isolateKeys } from "#app/edu/ui-kit";
+import { COOP_VERSION, isCoopEnabled } from "#app/edu/version";
 
 export const DIAG_OVERLAY_ID = "edu-diag-overlay";
 
@@ -157,7 +158,50 @@ export async function runDiagnostics(): Promise<DiagResult> {
     lines.push({ ok: false, label: "순위표 읽기 (scores)", detail: "서버에 닿지 않아요" });
   }
 
+  // 5) 협동 서버 함수 (협동을 켠 빌드에서만). 가짜 열쇠로 불러 보기만 하고, 아무것도 만들거나 바꾸지 않는다.
+  if (isCoopEnabled()) {
+    const coop = await diagnoseCoop(url);
+    lines.push(coop.line);
+    if (!coop.line.ok) {
+      fail(coop.tip);
+    }
+  }
+
   return { lines, ok: lines.every(l => l.ok), tip };
+}
+
+/**
+ * 협동 서버(supabase/coop.sql)가 설치되어 있는지 확인한다.
+ * 존재하지 않는 열쇠로 edu_coop_mine 을 부르면, 설치된 서버는 "session not found" 로 답한다.
+ */
+export async function diagnoseCoop(url: string): Promise<{ line: DiagLine; tip: string }> {
+  const label = "협동 서버 함수 (edu_coop_*)";
+  try {
+    const res = await backend.fetch(`${url}/rest/v1/rpc/edu_coop_mine`, {
+      method: "POST",
+      headers: authHeaders(),
+      body: JSON.stringify({ p_token: "diag" }),
+    });
+    const body = await res.text();
+    if (res.ok && /session not found/.test(body)) {
+      return { line: { ok: true, label, detail: `정상 — 협동 버전 ${COOP_VERSION}` }, tip: "" };
+    }
+    if (res.status === 404 || /pgrst202|could not find the function/i.test(body)) {
+      return {
+        line: { ok: false, label, detail: "협동 함수가 없어요" },
+        tip: "협동 서버 설정이 아직 안 들어갔어요. SQL Editor 에서 supabase/coop.sql 전체를 복사해서 Run 하세요. (schema.sql 을 먼저 Run 한 뒤에요)",
+      };
+    }
+    return {
+      line: { ok: false, label, detail: `HTTP ${res.status} ${body.slice(0, 90)}` },
+      tip: explainResponse(res.status, body) || "협동 서버 응답이 이상해요. coop.sql 을 다시 Run 해 보세요.",
+    };
+  } catch {
+    return {
+      line: { ok: false, label, detail: "서버에 닿지 않아요" },
+      tip: "서버에 닿지 않아요. 인터넷과 Supabase 상태를 확인하세요.",
+    };
+  }
 }
 
 /** 점검 화면을 띄운다 */

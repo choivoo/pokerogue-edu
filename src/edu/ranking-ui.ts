@@ -223,10 +223,8 @@ export function showRanking(opts: RankingOptions): Promise<void> {
         finish();
       }
     };
-    const swallowUp = (e: Event) => e.stopImmediatePropagation();
     const release = () => {
       window.removeEventListener("keydown", onKey, true);
-      window.removeEventListener("keyup", swallowUp, true);
       if (activeCleanup === release) {
         activeCleanup = undefined;
       }
@@ -241,7 +239,6 @@ export function showRanking(opts: RankingOptions): Promise<void> {
       closeOverlay(root, resolve);
     }
     window.addEventListener("keydown", onKey, true);
-    window.addEventListener("keyup", swallowUp, true);
     activeCleanup = release;
     close.addEventListener("click", finish);
 

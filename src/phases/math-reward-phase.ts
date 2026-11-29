@@ -1,3 +1,4 @@
+import { extraChances, scaleReward } from "#app/edu/coop/coop-rules";
 import { audioManager } from "#app/global-audio-manager";
 import { globalScene } from "#app/global-scene";
 import { type RewardCard, type RewardMode, showRewardScreen } from "#app/math/math-reward-ui";
@@ -100,17 +101,21 @@ export class MathRewardPhase extends BattlePhase {
   private readonly mode: RewardMode;
   private readonly luck: number;
   private readonly fixed: RewardDef[] | undefined;
+  /** 협동 보상 배율 (싱글플레이는 1) */
+  private readonly coopMultiplier: number;
 
   /**
    * @param mode - 보상 화면 종류
    * @param luck - 행운 (좋은 등급이 잘 나옴)
    * @param fixed - 뽑는 대신 이 보상들을 보여준다 (테스트용)
+   * @param coopMultiplier - 협동 보상 배율. 2 이면 받는 보상이 2배(수량을 곱할 수 없는 보상은 한 번 더)
    */
-  constructor(mode: RewardMode, luck = 0, fixed?: RewardDef[]) {
+  constructor(mode: RewardMode, luck = 0, fixed?: RewardDef[], coopMultiplier = 1) {
     super();
     this.mode = mode;
     this.luck = luck;
     this.fixed = fixed;
+    this.coopMultiplier = coopMultiplier;
   }
 
   public override start(): void {
@@ -164,8 +169,13 @@ export class MathRewardPhase extends BattlePhase {
   }
 
   /** 보상 지급 */
-  private grant(def: RewardDef, lang: MathLang): void {
+  private grant(picked: RewardDef, lang: MathLang): void {
     const pm = globalScene.phaseManager;
+    const def = scaleReward(picked, this.coopMultiplier);
+    // 수량을 곱할 수 없는 보상은 "보상 고르기"를 한 번 더 준다
+    for (let i = 0; i < extraChances(picked, this.coopMultiplier); i++) {
+      pm.unshiftNew("MathRewardPhase", "choice", this.luck);
+    }
     switch (def.kind) {
       case "item": {
         const type = createRewardModifierType(def, globalScene.getPlayerParty());
