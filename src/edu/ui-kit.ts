@@ -34,6 +34,8 @@ export const baseCss = (id: string, accent = "#f8d030", border = "#707890"): str
 #${id} button.on{background:#38a048;box-shadow:inset 0 calc(-5 * var(--s)) 0 #206028}
 #${id} button.go{background:#e0a020;box-shadow:inset 0 calc(-5 * var(--s)) 0 #906010;font-size:calc(38 * var(--s) * var(--f))}
 #${id} button.ghost{background:#505870;box-shadow:inset 0 calc(-5 * var(--s)) 0 #303850}
+/* 골라진 버튼은 회색(ghost) 버튼이어도 초록으로 보인다 (순서 때문에 회색이 덮어쓰지 않게 뒤에 둔다) */
+#${id} button.ghost.on{background:#38a048;box-shadow:inset 0 calc(-5 * var(--s)) 0 #206028}
 #${id} input{font-family:inherit;font-size:calc(32 * var(--s) * var(--f));height:calc(58 * var(--s));padding:0 calc(12 * var(--s));color:#f8f8f8;background:#101828;
   border:calc(4 * var(--s)) solid #6878a8;border-radius:calc(9 * var(--s));min-width:0;outline:none;user-select:text;-webkit-user-select:text}
 #${id} input:focus{border-color:#f8d030}
