@@ -1,6 +1,6 @@
 /** 포케로그_국영수(초등)의 이름과 버전 */
 export const EDU_TITLE = "포케로그_국영수(초등)";
-export const EDU_VERSION = "1.0";
+export const EDU_VERSION = "1.0.1";
 
 /** 처음 접속했을 때 보여 주는 안내 (원본 안내에는 외부 커뮤니티 주소가 있어서 교체) */
 export const EDU_INTRO = {

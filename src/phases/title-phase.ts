@@ -1,5 +1,6 @@
 import { pokerogueApi } from "#api/api";
 import { loggedInUser } from "#app/account";
+import { isBackendOnline } from "#app/edu/backend";
 import { coopApi } from "#app/edu/coop/coop-api";
 import { ensureCoopSeats, startCoopBattle } from "#app/edu/coop/coop-battle";
 import { requestCoopRun, startCoopSession } from "#app/edu/coop/coop-session";
@@ -130,7 +131,7 @@ export class TitlePhase extends Phase {
           return true;
         },
       },
-      ...(isCoopEnabled()
+      ...(isCoopEnabled() && isBackendOnline()
         ? [
             {
               label: "협동 플레이 (CO-OP)",

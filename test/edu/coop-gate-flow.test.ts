@@ -170,7 +170,7 @@ describe("협동 관문 ↔ 게임 진행", () => {
     const rewardCalls = unshift.mock.calls.filter(c => c[0] === "MathRewardPhase");
     // 두 사람의 보상이 두 기기에서 똑같이 예약된다: 1번 → 2번, 사람마다 기본 보상 1번, 배율 ×1.0
     expect(rewardCalls).toHaveLength(2);
-    expect(rewardCalls.map(c => c[5]).map((x: { owner: number } | undefined) => x?.owner).sort()).toEqual([1, 2]);
+    expect(rewardCalls.map(c => (c[5] as { owner: number } | undefined)?.owner).sort()).toEqual([1, 2]);
     for (const c of rewardCalls) {
       expect(c[4]).toBe(1);
     }
