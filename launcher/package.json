@@ -6,17 +6,42 @@
   "main": "main.js",
   "author": "SeonPig Games",
   "license": "MIT",
-  "scripts": { "start": "electron .", "dist": "electron-builder" },
-  "devDependencies": { "electron": "33.4.11", "electron-builder": "25.1.8" },
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "33.4.11",
+    "electron-builder": "25.1.8"
+  },
   "build": {
     "appId": "games.seonpig.launcher",
     "productName": "SeonPig Games Launcher",
-    "files": ["main.js", "preload.js", "renderer/**"],
-    "directories": { "output": "release" },
-    "win": { "target": "nsis" },
-    "mac": { "target": "dmg", "category": "public.app-category.games" },
-    "linux": { "target": "AppImage", "category": "Game" },
-    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "artifactName": "SeonPig-Games-Launcher-Setup.${ext}" },
-    "linux_": {}
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**"
+    ],
+    "directories": {
+      "output": "release"
+    },
+    "win": {
+      "target": "nsis"
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.games"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Game"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "SeonPig-Games-Launcher-Setup.${ext}"
+    },
+    "publish": null,
+    "artifactName": "SeonPig-Games-Launcher-${version}.${ext}"
   }
 }
