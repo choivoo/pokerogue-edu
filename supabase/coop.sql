@@ -195,6 +195,8 @@ begin
       'mySeed', case when g.status = 'CHOOSING' or me.choice <> 'solve' then null else me.seed end,
       'mySolved', coalesce(me.solved, false),
       'partnerSolved', coalesce(other.solved, false),
+      'myAttempts', coalesce(me.attempts, 0),
+      'partnerAttempts', coalesce(other.attempts, 0),
       'myClaimed', coalesce(me.claimed, false),
       'partnerClaimed', coalesce(other.claimed, false)
     );

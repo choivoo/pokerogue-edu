@@ -1,6 +1,6 @@
 import { applyAbAttrs } from "#abilities/apply-ab-attrs";
 import { PLAYER_PARTY_MAX_SIZE, WEIGHT_INCREMENT_ON_SPAWN_MISS } from "#app/constants";
-import { uploadCoopCheckpoint } from "#app/edu/coop/coop-battle";
+import { coopRewardOwner, uploadCoopCheckpoint } from "#app/edu/coop/coop-battle";
 import { audioManager } from "#app/global-audio-manager";
 import { globalScene } from "#app/global-scene";
 import { settings } from "#app/global-settings-manager";
@@ -302,6 +302,7 @@ export class EncounterPhase extends BattlePhase {
             // 협동 판은 개인 저장 칸에 저장하지 않는다 (두 사람의 포켓몬이 한 파티로 섞여 있어서 한 사람의 저장 데이터가 될 수 없다)
             globalScene.disableMenu = false;
             // 층이 시작될 때 판 전체를 서버에 저장해 둔다 (멈췄다가 두 사람이 다시 모여 이어서 할 수 있다)
+            coopRewardOwner.seat = null;
             uploadCoopCheckpoint(battle.waveIndex);
             this.doEncounter();
             globalScene.resetSeed();

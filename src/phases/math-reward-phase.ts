@@ -1,4 +1,6 @@
-import { extraChances, scaleReward } from "#app/edu/coop/coop-rules";
+import { coopDecision, coopRewardOwner, getCoopBattle } from "#app/edu/coop/coop-battle";
+import { extraChances, scaleReward, seededRng } from "#app/edu/coop/coop-rules";
+import { showCoopWait } from "#app/edu/coop/coop-ui";
 import { audioManager } from "#app/global-audio-manager";
 import { globalScene } from "#app/global-scene";
 import { type RewardCard, type RewardMode, showRewardScreen } from "#app/math/math-reward-ui";
@@ -13,6 +15,13 @@ import i18next from "i18next";
 
 /** 보상 화면 함수 (테스트에서 바꿔 끼울 수 있도록 객체로 둔다) */
 export const mathRewardHooks = { show: showRewardScreen };
+
+/** 협동 보상 정보 (받는 사람 · 보상 이름 · 판 씨앗) */
+export interface CoopRewardInfo {
+  owner: 1 | 2;
+  key: string;
+  seed: string;
+}
 
 const BALL_ICONS: Record<number, string> = {
   [PokeballType.POKEBALL]: "pb",
@@ -103,6 +112,12 @@ export class MathRewardPhase extends BattlePhase {
   private readonly fixed: RewardDef[] | undefined;
   /** 협동 보상 배율 (싱글플레이는 1) */
   private readonly coopMultiplier: number;
+  /**
+   * 협동: 이 보상을 받는 사람(owner)과 이 보상을 구별하는 이름(key), 판 씨앗(seed).
+   * 두 기기가 같은 보상 목록과 같은 결과를 얻도록 씨앗으로 뽑고, 직접 고르는 값은 owner 가 정해서 상대에게 전달한다.
+   */
+  private readonly coop: CoopRewardInfo | undefined;
+  private coopChildren = 0;
 
   /**
    * @param mode - 보상 화면 종류
@@ -110,12 +125,18 @@ export class MathRewardPhase extends BattlePhase {
    * @param fixed - 뽑는 대신 이 보상들을 보여준다 (테스트용)
    * @param coopMultiplier - 협동 보상 배율. 2 이면 받는 보상이 2배(수량을 곱할 수 없는 보상은 한 번 더)
    */
-  constructor(mode: RewardMode, luck = 0, fixed?: RewardDef[], coopMultiplier = 1) {
+  constructor(mode: RewardMode, luck = 0, fixed?: RewardDef[], coopMultiplier = 1, coop?: CoopRewardInfo) {
     super();
     this.mode = mode;
     this.luck = luck;
     this.fixed = fixed;
     this.coopMultiplier = coopMultiplier;
+    this.coop = coop;
+  }
+
+  /** 협동: 이 보상에서 이어서 생기는 보상(룰렛 추가 횟수 등)의 정보. 같은 순서로 같은 이름이 붙는다. */
+  private childCoop(): CoopRewardInfo | undefined {
+    return this.coop ? { ...this.coop, key: `${this.coop.key}.${++this.coopChildren}` } : undefined;
   }
 
   public override start(): void {
@@ -132,9 +153,16 @@ export class MathRewardPhase extends BattlePhase {
         luck: this.luck,
         minRarity: this.mode === "jackpot" ? ModifierTier.ULTRA : ModifierTier.COMMON,
         usable: d => isRewardUsable(d, party),
+        // 협동: 두 기기가 같은 목록을 뽑도록 씨앗으로 뽑는다
+        ...(this.coop ? { rng: seededRng(`${this.coop.seed}:${this.coop.key}:draw`) } : {}),
       });
     if (defs.length === 0) {
       this.end();
+      return;
+    }
+
+    if (this.coop) {
+      void this.startCoop(defs, lang);
       return;
     }
 
@@ -168,13 +196,63 @@ export class MathRewardPhase extends BattlePhase {
       .then(index => this.grant(defs[index] ?? defs[0], lang));
   }
 
+  /**
+   * 협동 보상: 룰렛은 씨앗으로 결과가 정해지고(받는 사람 화면에서만 돌아간다),
+   * 보물 상자 · 보상 고르기는 받는 사람이 고른 번호를 상대에게 전달한다. 두 기기가 같은 보상을 똑같이 받는다.
+   */
+  private async startCoop(defs: RewardDef[], lang: MathLang): Promise<void> {
+    const { owner, key, seed } = this.coop as CoopRewardInfo;
+    const mySeat = getCoopBattle()?.mySeat ?? owner;
+    const isWheel = this.mode === "roulette" || this.mode === "jackpot";
+    coopRewardOwner.seat = owner;
+    const spinSeed = `${seed}:${key}:spin`;
+    const showForMe = () =>
+      mathRewardHooks.show({
+        mode: this.mode,
+        cards: defs.map(d => rewardToCard(d, lang)),
+        lang,
+        rng: seededRng(spinSeed),
+        playSound: key2 => {
+          try {
+            if (key2 === "select" || key2 === "tick") {
+              audioManager.playSound("ui/select");
+            } else if (key2 === "spin") {
+              audioManager.playSound("ui/menu_open");
+            } else if (key2 === "open") {
+              audioManager.playSound("se/pb_rel");
+            } else if (key2 === "win") {
+              audioManager.playSound("se/item_fanfare");
+            }
+          } catch {
+            // 소리 재생 실패는 무시
+          }
+        },
+      });
+    let index: number;
+    if (isWheel) {
+      // 룰렛: 결과는 씨앗으로 이미 정해져 있다. 받는 사람만 룰렛이 돌아가는 모습을 본다.
+      const target = Math.floor(seededRng(spinSeed)() * defs.length);
+      if (owner === mySeat) {
+        await showForMe();
+      }
+      index = target;
+    } else {
+      if (owner !== mySeat) {
+        showCoopWait("파트너가 보상을 고르고 있어요…");
+      }
+      index = await coopDecision(`rw:${key}`, owner, showForMe);
+      showCoopWait(null);
+    }
+    this.grant(defs[index] ?? defs[0], lang);
+  }
+
   /** 보상 지급 */
   private grant(picked: RewardDef, lang: MathLang): void {
     const pm = globalScene.phaseManager;
     const def = scaleReward(picked, this.coopMultiplier);
     // 수량을 곱할 수 없는 보상은 "보상 고르기"를 한 번 더 준다
     for (let i = 0; i < extraChances(picked, this.coopMultiplier); i++) {
-      pm.unshiftNew("MathRewardPhase", "choice", this.luck);
+      pm.unshiftNew("MathRewardPhase", "choice", this.luck, undefined, 1, this.childCoop());
     }
     switch (def.kind) {
       case "item": {
@@ -218,7 +296,14 @@ export class MathRewardPhase extends BattlePhase {
         return;
       case "roulette":
         for (let i = 0; i < def.spins; i++) {
-          pm.unshiftNew("MathRewardPhase", def.jackpot ? "jackpot" : "roulette", this.luck);
+          pm.unshiftNew(
+            "MathRewardPhase",
+            def.jackpot ? "jackpot" : "roulette",
+            this.luck,
+            undefined,
+            1,
+            this.childCoop(),
+          );
         }
         this.end();
         return;

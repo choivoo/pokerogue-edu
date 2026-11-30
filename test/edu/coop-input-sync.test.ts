@@ -253,4 +253,32 @@ describe("협동 입력 동기화", () => {
       expect(a.game.phase).toBe(b.game.phase);
     }
   });
+
+  it("공동 결정: 한 사람이 올리면 상대가 같은 값을 받는다 (먼저 기다려도, 나중에 물어도)", async () => {
+    const hub = new Hub();
+    const a = client(hub, 1);
+    const b = client(hub, 2);
+    const waiting = b.sync.waitDecision("rw:1.1.0"); // 상대가 올리기 전에 기다린다
+    await a.sync.sendDecision("rw:1.1.0", 3);
+    await settle(a, b);
+    await expect(waiting).resolves.toBe(3);
+    // 이미 도착한 결정은 바로 받는다
+    await expect(b.sync.waitDecision("rw:1.1.0")).resolves.toBe(3);
+    // 결정은 화면 입력 줄에 끼지 않는다 (화면 입력 순서를 막지 않는다)
+    expect(b.sync.pendingRemote).toBe(0);
+    expect(b.game.chosen).toEqual([]);
+  });
+
+  it("공동 결정이 서버 전송 실패를 몇 번 겪어도 결국 전달된다", async () => {
+    const hub = new Hub();
+    const a = client(hub, 1, { failPuts: 2 });
+    const b = client(hub, 2);
+    const waiting = b.sync.waitDecision("rw:2.2.0");
+    const sent = a.sync.sendDecision("rw:2.2.0", 7);
+    for (let i = 0; i < 60; i++) {
+      await settle(a, b);
+    }
+    await sent;
+    await expect(waiting).resolves.toBe(7);
+  });
 });

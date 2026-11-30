@@ -35,6 +35,8 @@ export interface CoopGateResult {
   /** 내가 직접 푼 문제였는지 (학습 기록은 푼 사람만 올라간다) */
   solvedByMe: boolean;
   attempts: number;
+  /** 관문이 열린 시점의 방 상태 (두 사람의 선택 · 시도 횟수가 들어 있다) */
+  state: CoopState;
 }
 
 export class CoopGateAborted extends Error {}
@@ -158,7 +160,7 @@ export async function runCoopGate(deps: CoopGateDeps): Promise<CoopGateResult> {
     // 이미 받은 보상(다시 접속한 경우): 두 번 주지 않는다
     multiplier = 0;
   }
-  return { multiplier, floor, solvedByMe, attempts };
+  return { multiplier, floor, solvedByMe, attempts, state };
 }
 
 /** 두 사람이 모두 보상을 받으면 다음 층으로. 한 번만 이동하고, 상대가 이미 옮겼으면 그대로 따라간다. */

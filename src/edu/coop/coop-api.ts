@@ -32,6 +32,9 @@ export interface CoopGate {
   mySeed: string | null;
   mySolved: boolean;
   partnerSolved: boolean;
+  /** 푼 사람이 맞히기까지 시도한 횟수 (1이면 한 번에 정답). 아직 풀지 않았으면 0 */
+  myAttempts?: number;
+  partnerAttempts?: number;
   myClaimed: boolean;
   partnerClaimed: boolean;
 }

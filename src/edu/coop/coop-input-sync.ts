@@ -65,6 +65,10 @@ export class CoopInputSync {
   private waitingSince: number | null = null;
   private desynced = false;
   private polling = false;
+  /** 공동 결정(보상 고르기 등): 조작하는 사람이 정한 값을 상대가 그대로 받는다. 이 번호 이상의 mode 는 화면 입력이 아니라 결정이다. */
+  static readonly DECISION_MODE = 1000;
+  private readonly decisions = new Map<string, number>();
+  private readonly decisionWaiters = new Map<string, ((v: number) => void)[]>();
   /** 시험과 진단용 */
   public stats = { sent: 0, appliedRemote: 0, blocked: 0, desyncs: 0 };
 
@@ -141,6 +145,14 @@ export class CoopInputSync {
         if (it.seat === this.deps.mySeat) {
           continue; // 내 번호의 입력인데 내가 올린 목록에 없다 (이 기기 이전 접속 등): 건너뜀
         }
+        if (it.mode >= CoopInputSync.DECISION_MODE) {
+          this.decisions.set(it.phase, it.button);
+          for (const w of this.decisionWaiters.get(it.phase) ?? []) {
+            w(it.button);
+          }
+          this.decisionWaiters.delete(it.phase);
+          continue;
+        }
         this.queue.push(it);
       }
     } catch (e) {
@@ -189,6 +201,39 @@ export class CoopInputSync {
     }
     this.waitingSince = null;
     return applied;
+  }
+
+  /** 공동 결정을 올린다 (예: 보상 고르기에서 몇 번째를 골랐는지). 값은 0~40. */
+  async sendDecision(key: string, value: number): Promise<void> {
+    this.decisions.set(key, value);
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const id = await this.deps.transport.put({ mode: CoopInputSync.DECISION_MODE, phase: key, button: value });
+        this.mine.add(id);
+        this.lastSeen = Math.max(this.lastSeen, id);
+        return;
+      } catch (e) {
+        this.deps.onError?.(e);
+        if (attempt >= 30) {
+          this.markDesync();
+          throw e;
+        }
+        await new Promise(r => setTimeout(r, Math.min(2000, 100 * 2 ** Math.min(attempt, 4))));
+      }
+    }
+  }
+
+  /** 상대가 올린 공동 결정을 기다린다 */
+  waitDecision(key: string): Promise<number> {
+    const known = this.decisions.get(key);
+    if (known !== undefined) {
+      return Promise.resolve(known);
+    }
+    return new Promise(resolve => {
+      const list = this.decisionWaiters.get(key) ?? [];
+      list.push(resolve);
+      this.decisionWaiters.set(key, list);
+    });
   }
 
   /** 상대 입력이 아직 남아 있는지 (남아 있으면 내 입력은 받지 않는다) */

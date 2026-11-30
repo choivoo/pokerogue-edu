@@ -1,5 +1,6 @@
 import { loggedInUser } from "#app/account";
-import { coopApi } from "#app/edu/coop/coop-api";
+import { type CoopState, coopApi } from "#app/edu/coop/coop-api";
+import { getCoopBattle } from "#app/edu/coop/coop-battle";
 import { advanceCoopFloor, runCoopGate } from "#app/edu/coop/coop-gate";
 import { seededRng } from "#app/edu/coop/coop-rules";
 import { coopSession, isCoopActive } from "#app/edu/coop/coop-session";
@@ -222,6 +223,42 @@ export class MathGatePhase extends Phase {
       });
   }
   /**
+   * 협동 보상: 두 사람의 보상을 **두 기기가 똑같은 순서로** 예약한다 (1번 → 2번).
+   * 받는 사람마다 어떤 보상 화면이 열리는지는 서버가 알려 준 선택 · 시도 횟수 · 난이도로 정하므로 두 기기가 같다.
+   * 보상 목록과 룰렛 결과는 판 씨앗으로 뽑고, 직접 고르는 것은 받는 사람이 정해서 상대에게 전달한다.
+   */
+  private scheduleCoopRewards(state: CoopState, multiplier: number, wave: number): void {
+    const gate = state.gate;
+    const mySeat = getCoopBattle()?.mySeat ?? 1;
+    if (!gate) {
+      return;
+    }
+    const seed = globalScene.seed;
+    const entries: { seat: 1 | 2; mode: RewardMode; luck: number; key: string }[] = [];
+    for (const seat of [1, 2] as const) {
+      const mine = seat === mySeat;
+      const choice = mine ? gate.myChoice : gate.partnerChoice;
+      const attempts = (mine ? gate.myAttempts : gate.partnerAttempts) ?? 0;
+      const difficulty = state.members.find(m => m.seat === seat)?.learning.difficulty;
+      const rule =
+        DIFFICULTY_RULES[(difficulty as keyof typeof DIFFICULTY_RULES) ?? "normal"] ?? DIFFICULTY_RULES.normal;
+      const perfect = choice === "solve" && attempts === 1;
+      const planRng = seededRng(`${seed}:${wave}:${seat}:plan`);
+      planRewards(perfect, 0, planRng).forEach((mode, i) => {
+        entries.push({ seat, mode, luck: rule.rewardLuck, key: `${wave}.${seat}.${i}` });
+      });
+    }
+    // 앞에 끼워 넣는 방식이라 뒤에서부터 넣어야 1번 → 2번 순서가 된다
+    for (const e of entries.reverse()) {
+      globalScene.phaseManager.unshiftNew("MathRewardPhase", e.mode, e.luck, undefined, multiplier, {
+        owner: e.seat,
+        key: e.key,
+        seed,
+      });
+    }
+  }
+
+  /**
    * 협동 관문: 문제를 풀지 쉴지 고르고, 서버가 내게 준 씨앗으로 나만의 문제를 풀고,
    * 서버가 정해 준 배율(×1.0 / ×2.0)로 보상을 받는다.
    */
@@ -286,10 +323,7 @@ export class MathGatePhase extends Phase {
       // 두 사람이 모두 보상을 받으면 서버의 층이 올라간다
       await advanceCoopFloor(coopApi, room, res.floor);
       if (res.multiplier > 0) {
-        const luck = Math.min(mathGateState.streak, 10) * 0.15 + rule.rewardLuck;
-        for (const mode of planRewards(res.solvedByMe && perfect, mathGateState.streak)) {
-          globalScene.phaseManager.unshiftNew("MathRewardPhase", mode, luck, undefined, res.multiplier);
-        }
+        this.scheduleCoopRewards(res.state, res.multiplier, wave);
       }
     } catch (e) {
       // 협동 서버와 연결이 끊어졌거나 방에서 쫓겨난 경우: 다음 층으로 넘어가지 않고 멈춘다.
