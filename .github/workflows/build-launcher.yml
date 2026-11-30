@@ -1,0 +1,43 @@
+name: Build Launcher
+on:
+  workflow_dispatch:
+  push:
+    paths: ["launcher/**", ".github/workflows/build-launcher.yml"]
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install
+        working-directory: launcher
+      - run: npx electron-builder --publish never
+        working-directory: launcher
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: launcher-${{ matrix.os }}
+          path: |
+            launcher/release/*.exe
+            launcher/release/*.dmg
+            launcher/release/*.AppImage
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: launcher-latest
+          name: SeonPig Games Launcher (최신)
+          body: 포케로그 국영수(초등)를 PC 프로그램으로 실행하는 런처. 서명되지 않은 설치 파일이라 Windows에서 경고가 보이면 "추가 정보 → 실행"을 눌러 주세요.
+          files: out/*

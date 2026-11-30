@@ -445,3 +445,6 @@ Safari 는 7일 동안 방문하지 않은 사이트의 저장 공간을 지울 
 
 원본 PokéRogue 와 같은 AGPL-3.0 라이선스를 따릅니다 (`LICENSE`, `LICENSES/` 참고).
 포켓몬은 Nintendo / Creatures Inc. / GAME FREAK inc. 의 상표이며, 이 프로젝트는 비영리 팬 프로젝트입니다.
+
+## PC 런처
+`launcher/` 폴더의 Electron 앱입니다. `cd launcher && npm install && npm start` 로 실행, `npm run dist` 로 설치 파일을 만듭니다. 배포는 GitHub Actions(Build Launcher)가 담당합니다.

@@ -1,0 +1,22 @@
+{
+  "name": "seonpig-games-launcher",
+  "productName": "SeonPig Games Launcher",
+  "version": "1.0.0",
+  "description": "SeonPig Games 런처 — 포케로그 국영수(초등)를 PC 프로그램으로 실행",
+  "main": "main.js",
+  "author": "SeonPig Games",
+  "license": "MIT",
+  "scripts": { "start": "electron .", "dist": "electron-builder" },
+  "devDependencies": { "electron": "33.4.11", "electron-builder": "25.1.8" },
+  "build": {
+    "appId": "games.seonpig.launcher",
+    "productName": "SeonPig Games Launcher",
+    "files": ["main.js", "preload.js", "renderer/**"],
+    "directories": { "output": "release" },
+    "win": { "target": "nsis" },
+    "mac": { "target": "dmg", "category": "public.app-category.games" },
+    "linux": { "target": "AppImage", "category": "Game" },
+    "nsis": { "oneClick": false, "allowToChangeInstallationDirectory": true, "artifactName": "SeonPig-Games-Launcher-Setup.${ext}" },
+    "linux_": {}
+  }
+}

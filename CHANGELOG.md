@@ -56,3 +56,7 @@
 ## 1.0
 
 - 포케로그 기반 국영수(초등) 학습 로그라이크 정식 출시 (README 참고)
+
+## 사이트 리뉴얼 · SeonPig Games Launcher
+- 공식 사이트를 전면 개편(히어로 연출, 20개 지역 캐러셀, 특징 탭, 포켓몬 소개, 학년·단원 탐색기, 협동, 런처 안내).
+- `launcher/`: Electron 기반 PC 런처(게임을 데스크톱 창으로 실행, 전체화면, 업데이트 확인). `.github/workflows/build-launcher.yml`이 Windows/macOS/Linux 설치 파일을 만들어 `launcher-latest` 릴리스에 올립니다. 설치 파일은 서명되지 않았습니다.
