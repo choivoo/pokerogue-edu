@@ -421,6 +421,41 @@ describe("방 상태 지켜보기", () => {
     expect(seen).toEqual([1, 2, 3]);
     vi.useRealTimers();
   });
+  it("rev 가 같아도 상대의 접속 · 준비 상태가 바뀌면 화면을 다시 그린다 (이어서 시작 버튼이 켜지도록)", async () => {
+    vi.useFakeTimers();
+    const online = [false, false, true, true];
+    let i = 0;
+    const api = {
+      state: vi.fn(async () => {
+        const s = st(gate());
+        s.room.rev = 5; // rev 는 그대로
+        s.members = [
+          { seat: 1, nickname: "a", ready: false, host: true, me: true, online: true, learning: {} },
+          {
+            seat: 2,
+            nickname: "b",
+            ready: false,
+            host: false,
+            me: false,
+            online: online[Math.min(i++, 3)] ?? true,
+            learning: {},
+          },
+        ];
+        return s;
+      }),
+    };
+    const seen: boolean[] = [];
+    const stop = watchRoom(
+      "r1",
+      s => seen.push(s.members[1].online),
+      () => {},
+      { intervalMs: 100, api },
+    );
+    await vi.advanceTimersByTimeAsync(1000);
+    stop();
+    expect(seen).toEqual([false, true]);
+    vi.useRealTimers();
+  });
   it("실패하면 점점 천천히 다시 시도하고 오류 횟수를 알려 준다", async () => {
     vi.useFakeTimers();
     const api = {

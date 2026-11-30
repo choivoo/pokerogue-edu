@@ -246,7 +246,7 @@ export function watchRoom(
   let stopped = false;
   let failures = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let lastRev = -1;
+  let lastSig = "";
   const tick = async () => {
     if (stopped) {
       return;
@@ -254,9 +254,11 @@ export function watchRoom(
     try {
       const s = await api.state(room);
       failures = 0;
-      // 바뀐 것이 없어도 접속 상태는 계속 알려 주므로, rev 가 같으면 화면은 다시 그리지 않는다
-      if (s.room.rev !== lastRev) {
-        lastRev = s.room.rev;
+      // 방이 바뀌었거나(rev) 상대의 접속·준비 상태가 바뀌었을 때만 화면을 다시 그린다
+      // (접속 상태는 rev 를 올리지 않으므로 따로 비교한다. 그래야 "이어서 시작" 버튼이 파트너가 들어오면 켜진다)
+      const sig = `${s.room.rev}|${s.members.map(m => `${m.online ? 1 : 0}${m.ready ? 1 : 0}`).join(",")}`;
+      if (sig !== lastSig) {
+        lastSig = sig;
         onState(s);
       }
     } catch (e) {
