@@ -42,6 +42,8 @@ const CSS = `${baseCss(SETUP_OVERLAY_ID)}
 #${SETUP_OVERLAY_ID} button{white-space:nowrap}
 #${SETUP_OVERLAY_ID} .su-unitlist{display:grid;grid-template-columns:1fr;gap:calc(6 * var(--s));margin-top:calc(6 * var(--s))}
 #${SETUP_OVERLAY_ID} .su-unitlist button{min-height:calc(50 * var(--s));font-size:calc(26 * var(--s) * var(--f));padding:0 calc(12 * var(--s));text-align:left;white-space:normal;line-height:1.1}
+#${SETUP_OVERLAY_ID} .su-unitlist button.on{outline:calc(4 * var(--s)) solid #f8f8f8;outline-offset:calc(-4 * var(--s))}
+#${SETUP_OVERLAY_ID} .su-unitlist button.on::before{content:"✔ ";color:#ffe060}
 #${SETUP_OVERLAY_ID} .su-consent{display:flex;gap:calc(10 * var(--s));align-items:flex-start;margin-top:calc(12 * var(--s));padding:calc(10 * var(--s)) calc(12 * var(--s));background:#202840;border-radius:calc(9 * var(--s));font-size:calc(23 * var(--s) * var(--f));line-height:1.25;color:#d8e0ff;cursor:pointer}
 #${SETUP_OVERLAY_ID} .su-consent input{flex:none;width:calc(36 * var(--s));min-width:calc(36 * var(--s));height:calc(36 * var(--s));padding:0;accent-color:#38a048}
 #${SETUP_OVERLAY_ID} select{font-family:inherit;font-size:calc(30 * var(--s) * var(--f));height:calc(58 * var(--s));padding:0 calc(8 * var(--s));color:#f8f8f8;background:#101828;border:calc(4 * var(--s)) solid #6878a8;border-radius:calc(9 * var(--s));min-width:calc(120 * var(--s))}
