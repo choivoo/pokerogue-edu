@@ -73,6 +73,15 @@ export function planRewards(perfect: boolean, streak: number, rng: () => number 
   return modes;
 }
 
+/** 문제를 뽑는다. 시험용 빌드에서는 두 기기 시험이 정답을 알 수 있게 마지막 문제를 내보낸다. */
+function pickForGate(opts: Parameters<typeof pickQuestion>[0]) {
+  const q = pickQuestion(opts);
+  if (import.meta.env.VITE_COOP_TEST === "1") {
+    (window as unknown as { __vq?: unknown }).__vq = q;
+  }
+  return q;
+}
+
 /** 관문 화면 함수 (테스트에서 바꿔 끼울 수 있도록 객체로 둔다) */
 export const mathGateHooks = {
   show: showMathGate,
@@ -152,7 +161,7 @@ export class MathGatePhase extends Phase {
         bonus: 1,
         rule,
         question: exclude =>
-          pickQuestion({
+          pickForGate({
             subject: profile.subject,
             grade: profile.grade,
             semester: profile.semester,
@@ -241,7 +250,7 @@ export class MathGatePhase extends Phase {
             bonus: 1,
             rule,
             question: exclude =>
-              pickQuestion({
+              pickForGate({
                 subject: profile.subject,
                 grade: profile.grade,
                 semester: profile.semester,
