@@ -195,6 +195,8 @@ begin
       'mySeed', case when g.status = 'CHOOSING' or me.choice <> 'solve' then null else me.seed end,
       'mySolved', coalesce(me.solved, false),
       'partnerSolved', coalesce(other.solved, false),
+      'myAttempts', coalesce(me.attempts, 0),
+      'partnerAttempts', coalesce(other.attempts, 0),
       'myClaimed', coalesce(me.claimed, false),
       'partnerClaimed', coalesce(other.claimed, false)
     );
@@ -893,6 +895,33 @@ begin
   return public.edu_coop_snapshot(p_room, v_user);
 end $$;
 
+-- 판이 끝났다 (전멸 또는 200층 클리어). 두 사람 중 누가 불러도 한 번만 반영된다.
+create or replace function public.edu_coop_finish(p_token text, p_room uuid, p_victory boolean)
+returns json
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_user uuid := public.edu_user_from_token(p_token);
+  r public.edu_coop_rooms;
+begin
+  if v_user is null then
+    return public.edu_coop_err('session not found');
+  end if;
+  select * into r from public.edu_coop_rooms where id = p_room for update;
+  if not found or not exists (select 1 from public.edu_coop_members where room_id = p_room and user_id = v_user) then
+    return public.edu_coop_err('not a member');
+  end if;
+  if r.status in ('IN_GAME', 'PAUSED') then
+    update public.edu_coop_rooms
+       set status = case when coalesce(p_victory, false) then 'COMPLETED' else 'CLOSED' end,
+           rev = rev + 1, last_active = now()
+     where id = p_room;
+  end if;
+  return json_build_object('ok', true);
+end $$;
+
 -- #endregion
 
 -- #region 함수 실행 권한
@@ -912,7 +941,7 @@ begin
     'edu_coop_gate_submit(text,uuid,int)', 'edu_coop_reward_claim(text,uuid)', 'edu_coop_next_floor(text,uuid)',
     'edu_coop_starters_put(text,uuid,jsonb)', 'edu_coop_run_info(text,uuid)',
     'edu_coop_input_put(text,uuid,int,text,int)', 'edu_coop_input_get(text,uuid,bigint)',
-    'edu_coop_checkpoint_put(text,uuid,int,text)', 'edu_coop_checkpoint_get(text,uuid)', 'edu_coop_resume(text,uuid)'
+    'edu_coop_checkpoint_put(text,uuid,int,text)', 'edu_coop_checkpoint_get(text,uuid)', 'edu_coop_resume(text,uuid)', 'edu_coop_finish(text,uuid,boolean)'
   ] loop
     execute format('revoke execute on function public.%s from public', fn);
     if exists (select 1 from pg_roles where rolname = 'anon') then

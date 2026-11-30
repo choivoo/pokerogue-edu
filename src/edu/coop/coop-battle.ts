@@ -85,6 +85,10 @@ export function controllerSeatFor(phase: unknown): Seat {
       return owner;
     }
   }
+  // 보상으로 열린 화면은 보상을 받는 사람이 조작한다
+  if (coopRewardOwner.seat) {
+    return coopRewardOwner.seat;
+  }
   const wave = globalScene.currentBattle?.waveIndex ?? 1;
   return wave % 2 === 1 ? 1 : 2;
 }
@@ -210,3 +214,51 @@ export function stopCoopBattle(): void {
     // 게임이 아직 없으면 할 일이 없다
   }
 }
+
+/** 지금 층의 체크포인트를 서버에 올린다 (실패해도 게임은 계속된다) */
+export function uploadCoopCheckpoint(wave: number): void {
+  const session = current;
+  if (!session) {
+    return;
+  }
+  try {
+    const data = globalScene.gameData.serializeCoopCheckpoint();
+    void coopApi.checkpoint.put(session.room, wave, data).catch(e => console.warn("협동 체크포인트 저장 실패", e));
+  } catch (e) {
+    console.warn("협동 체크포인트 만들기 실패", e);
+  }
+}
+
+/** 판이 끝났을 때(전멸 · 200층 클리어) 서버에 알리고 입력 동기화를 멈춘다 */
+export async function finishCoopBattle(victory: boolean): Promise<void> {
+  const session = current;
+  stopCoopBattle();
+  if (session) {
+    try {
+      await coopApi.finish(session.room, victory);
+    } catch (e) {
+      console.warn("협동 종료 알림 실패", e);
+    }
+  }
+}
+
+/**
+ * 공동 결정: 조작하는 사람(owner)이 정하면 그 값을 두 기기가 똑같이 받는다.
+ * 내가 owner 이면 choose() 로 정해서 서버에 올리고, 아니면 상대가 올릴 때까지 기다린다.
+ * 협동이 아니면 choose() 만 부른다.
+ */
+export async function coopDecision(key: string, owner: Seat, choose: () => Promise<number>): Promise<number> {
+  const session = current;
+  if (!session) {
+    return choose();
+  }
+  if (owner === session.mySeat) {
+    const value = await choose();
+    await session.sync.sendDecision(key, value);
+    return value;
+  }
+  return session.sync.waitDecision(key);
+}
+
+/** 지금 보상을 받는 사람 (보상으로 열린 상점·포켓몬 고르기 화면을 이 사람이 조작한다) */
+export const coopRewardOwner: { seat: Seat | null } = { seat: null };

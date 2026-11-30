@@ -1,7 +1,10 @@
 import { pokerogueApi } from "#api/api";
 import { loggedInUser } from "#app/account";
-import { requestCoopRun } from "#app/edu/coop/coop-session";
-import { showCoopMenu } from "#app/edu/coop/coop-ui";
+import { isBackendOnline } from "#app/edu/backend";
+import { coopApi } from "#app/edu/coop/coop-api";
+import { ensureCoopSeats, startCoopBattle } from "#app/edu/coop/coop-battle";
+import { requestCoopRun, startCoopSession } from "#app/edu/coop/coop-session";
+import { showCoopMenu, showCoopWait } from "#app/edu/coop/coop-ui";
 import { getActiveProfile, setActiveProfile } from "#app/edu/profile";
 import { isCoopEnabled } from "#app/edu/version";
 import { getGameMode } from "#app/game-mode";
@@ -128,7 +131,7 @@ export class TitlePhase extends Phase {
           return true;
         },
       },
-      ...(isCoopEnabled()
+      ...(isCoopEnabled() && isBackendOnline()
         ? [
             {
               label: "협동 플레이 (CO-OP)",
@@ -136,6 +139,11 @@ export class TitlePhase extends Phase {
                 ui.setMode(UiMode.MESSAGE);
                 ui.clearText();
                 showCoopMenu().then(({ started }) => {
+                  if (started?.resume) {
+                    // 멈춘 협동 판: 서버에 저장된 지점에서 이어서 시작한다
+                    void this.resumeCoopRun(started.state.room.id);
+                    return;
+                  }
                   if (started) {
                     // 새 협동 판: 스타팅 선택 단계가 이 요청을 읽어서 두 사람의 판을 만든다
                     requestCoopRun(started.state.room.id);
@@ -187,6 +195,40 @@ export class TitlePhase extends Phase {
   }
 
   // TODO: Make callers actually wait for the save slot to load
+  /** 협동: 서버의 체크포인트를 불러와서 두 사람이 같은 지점에서 이어간다 */
+  private async resumeCoopRun(room: string): Promise<void> {
+    const { ui } = globalScene;
+    try {
+      const cp = await coopApi.checkpoint.get(room);
+      if (!cp) {
+        showCoopWait("저장된 지점이 없어요. 새로 시작해 주세요.");
+        setTimeout(() => showCoopWait(null), 4000);
+        globalScene.phaseManager.toTitleScreen();
+        super.end();
+        return;
+      }
+      ui.setMode(UiMode.MESSAGE);
+      ui.resetModeChain();
+      globalScene.sessionSlotId = -1;
+      // 협동 상태를 먼저 켜야 불러올 때 아군 2칸 구조로 만들어진다
+      globalScene.coopBattle = true;
+      resetMathGateState();
+      await globalScene.gameData.loadCoopCheckpoint(cp.data);
+      ensureCoopSeats();
+      startCoopSession(room);
+      startCoopBattle({ room, mySeat: cp.mySeat, seats: globalScene.getPlayerParty().map(p => p.coopSeat ?? 1) });
+      this.loaded = true;
+      ui.showText("협동 게임을 이어서 시작해요!", null, () => this.end());
+    } catch (e) {
+      console.error("협동 이어하기 실패", e);
+      globalScene.coopBattle = false;
+      showCoopWait("이어하기에 실패했어요. 다시 시도해 주세요.");
+      setTimeout(() => showCoopWait(null), 4000);
+      globalScene.phaseManager.toTitleScreen();
+      super.end();
+    }
+  }
+
   private async loadSaveSlot(slotId: number): Promise<void> {
     // TODO: Do we need to `await` this?
     globalScene.ui.setMode(UiMode.MESSAGE);

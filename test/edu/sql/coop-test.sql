@@ -99,6 +99,22 @@ select pg_temp.check('다른 사람은 영향받지 않는다', (public.edu_coop
 delete from public.edu_coop_inputs;
 select pg_temp.check('테이블은 인터넷에서 직접 읽을 수 없다(입력 기록)', not has_table_privilege('anon', 'public.edu_coop_inputs', 'select'));
 
+-- ===== 협동 체크포인트
+select pg_temp.check('체크포인트가 없으면 비어 있다', (public.edu_coop_checkpoint_get(current_setting('t.a'), current_setting('t.room')::uuid)::jsonb ->> 'wave') is null);
+select pg_temp.check('체크포인트 올리기', (public.edu_coop_checkpoint_put(current_setting('t.a'), current_setting('t.room')::uuid, 5, '{"wave":5,"party":[]}')::jsonb ->> 'ok') = 'true');
+select pg_temp.check('상대가 같은 층을 올려도 먼저 온 것이 남는다', (public.edu_coop_checkpoint_put(current_setting('t.b'), current_setting('t.room')::uuid, 5, '{"wave":5,"party":["B"]}')::jsonb ->> 'ok') = 'true'
+  and (public.edu_coop_checkpoint_get(current_setting('t.b'), current_setting('t.room')::uuid)::jsonb ->> 'data') = '{"wave":5,"party":[]}');
+select pg_temp.check('더 뒤의 층은 덮어쓴다', (public.edu_coop_checkpoint_put(current_setting('t.b'), current_setting('t.room')::uuid, 6, '{"wave":6}')::jsonb ->> 'ok') = 'true');
+select pg_temp.check('더 앞의 층은 덮어쓰지 않는다', (public.edu_coop_checkpoint_put(current_setting('t.a'), current_setting('t.room')::uuid, 3, '{"wave":3}')::jsonb ->> 'ok') = 'true');
+select pg_temp.check('가장 뒤의 층이 남고, 내 번호도 함께 온다', (public.edu_coop_checkpoint_get(current_setting('t.a'), current_setting('t.room')::uuid)::jsonb ->> 'wave') = '6'
+  and (public.edu_coop_checkpoint_get(current_setting('t.a'), current_setting('t.room')::uuid)::jsonb ->> 'mySeat') = '1'
+  and (public.edu_coop_checkpoint_get(current_setting('t.b'), current_setting('t.room')::uuid)::jsonb ->> 'mySeat') = '2');
+select pg_temp.check('방 사람이 아니면 체크포인트를 올리거나 볼 수 없다', public.edu_coop_checkpoint_put(current_setting('t.c'), current_setting('t.room')::uuid, 7, '{"wave":7}')::jsonb ->> 'error' = 'not a member'
+  and public.edu_coop_checkpoint_get(current_setting('t.c'), current_setting('t.room')::uuid)::jsonb ->> 'error' = 'not a member');
+select pg_temp.check('이상한 체크포인트(층 번호 · 너무 짧은 내용)는 거부', public.edu_coop_checkpoint_put(current_setting('t.a'), current_setting('t.room')::uuid, 0, '{"wave":0}')::jsonb ->> 'error' = 'invalid checkpoint'
+  and public.edu_coop_checkpoint_put(current_setting('t.a'), current_setting('t.room')::uuid, 7, 'x')::jsonb ->> 'error' = 'invalid checkpoint');
+select pg_temp.check('게임 중에는 이어서 시작할 수 없다', public.edu_coop_resume(current_setting('t.a'), current_setting('t.room')::uuid)::jsonb ->> 'error' = 'room not paused');
+
 -- ===== 관문 열기
 select pg_temp.check('관문 열기', (public.edu_coop_gate_open(current_setting('t.a'), current_setting('t.room')::uuid)::jsonb -> 'gate' ->> 'status') = 'CHOOSING');
 select pg_temp.check('관문을 두 번 열어도 하나', (select (public.edu_coop_gate_open(current_setting('t.b'), current_setting('t.room')::uuid)::jsonb -> 'gate' ->> 'status') = 'CHOOSING') and (select count(*) = 1 from public.edu_coop_gates));
@@ -157,5 +173,36 @@ select pg_temp.check('멈춘 방도 다시 이어서 볼 수 있다', (public.ed
 select pg_temp.check('방을 만든 사람이 다른 방을 만들 수 없다(진행 중인 방이 있으면)', public.edu_coop_create(current_setting('t.a'), '1.0.1', 'x')::jsonb ->> 'error' = 'already in room');
 select pg_temp.check('테이블은 인터넷에서 직접 읽을 수 없다', not has_table_privilege('anon', 'public.edu_coop_rooms', 'select') and not has_table_privilege('anon', 'public.edu_coop_gate_players', 'select'));
 select pg_temp.check('내부 함수는 밖에서 부를 수 없다', not has_function_privilege('anon', 'public.edu_coop_snapshot(uuid,uuid)', 'execute'));
+
+create or replace function update_last_seen_old() returns int language plpgsql as $$
+begin update public.edu_coop_members set last_seen = now() - interval '1 minute'; return 1; end $$;
+create or replace function touch_both() returns int language plpgsql as $$
+begin update public.edu_coop_members set last_seen = now(); return 1; end $$;
+create or replace function delete_cp() returns int language plpgsql as $$
+begin delete from public.edu_coop_checkpoints; return 1; end $$;
+create or replace function update_status_paused() returns int language plpgsql as $$
+begin update public.edu_coop_rooms set status = 'PAUSED'; return 1; end $$;
+create or replace function update_status_ingame() returns int language plpgsql as $$
+begin update public.edu_coop_rooms set status = 'IN_GAME'; return 1; end $$;
+create or replace function reopen_room() returns int language plpgsql as $$
+begin update public.edu_coop_rooms set status = 'IN_GAME'; return 1; end $$;
+-- ===== 이어서 시작 (멈춘 방) · 끝내기
+select pg_temp.check('멈춘 방: 파트너가 접속하지 않았으면 이어서 시작할 수 없다', (select status = 'PAUSED' from public.edu_coop_rooms)
+  and (update_last_seen_old() is not null) and public.edu_coop_resume(current_setting('t.a'), current_setting('t.room')::uuid)::jsonb ->> 'error' = 'partner offline');
+select pg_temp.check('방장이 아니면 이어서 시작할 수 없다', (select touch_both() = 1) and public.edu_coop_resume(current_setting('t.b'), current_setting('t.room')::uuid)::jsonb ->> 'error' = 'host only');
+select pg_temp.check('방 사람이 아니면 이어서 시작할 수 없다', public.edu_coop_resume(current_setting('t.c'), current_setting('t.room')::uuid)::jsonb ->> 'error' = 'not a member');
+-- 7층까지 진행한 것으로 만들고(서버 층 · 관문), 체크포인트(6층)로 되돌아가는지 확인
+update public.edu_coop_rooms set floor = 8;
+insert into public.edu_coop_gates (room_id, floor, status) select id, 7, 'COMPLETE' from public.edu_coop_rooms;
+select pg_temp.check('두 사람이 접속해 있으면 방장이 이어서 시작', (select touch_both() = 1) and (public.edu_coop_resume(current_setting('t.a'), current_setting('t.room')::uuid)::jsonb -> 'room' ->> 'status') = 'IN_GAME');
+select pg_temp.check('층은 체크포인트 층(6)으로 되돌아가고, 그 이후의 관문은 지워진다', (select floor = 6 from public.edu_coop_rooms) and (select count(*) = 0 from public.edu_coop_gates where floor >= 6));
+select pg_temp.check('체크포인트가 없는 방은 이어서 시작할 수 없다', (select true) and (delete_cp() = 1) and (select (update_status_paused()) = 1) and public.edu_coop_resume(current_setting('t.a'), current_setting('t.room')::uuid)::jsonb ->> 'error' = 'no checkpoint');
+select pg_temp.check('끝내기: 방 사람이 아니면 거부', public.edu_coop_finish(current_setting('t.c'), current_setting('t.room')::uuid, true)::jsonb ->> 'error' = 'not a member');
+select pg_temp.check('전멸로 끝내면 닫힌다 (두 번 불러도 한 번만)', (select (update_status_ingame()) = 1) and (public.edu_coop_finish(current_setting('t.a'), current_setting('t.room')::uuid, false)::jsonb ->> 'ok') = 'true'
+  and (public.edu_coop_finish(current_setting('t.b'), current_setting('t.room')::uuid, true)::jsonb ->> 'ok') = 'true');
+select pg_temp.check('그 뒤의 이어하기 · 끝내기는 상태를 바꾸지 않는다', (select status = 'CLOSED' from public.edu_coop_rooms));
+select pg_temp.check('끝난 방을 다시 열어 둔다(시험용)', (select reopen_room() = 1));
+select pg_temp.check('200층을 클리어했다고 알린다', (public.edu_coop_finish(current_setting('t.a'), current_setting('t.room')::uuid, true)::jsonb ->> 'ok') = 'true');
+select pg_temp.check('방 상태가 COMPLETED', (select status = 'COMPLETED' from public.edu_coop_rooms));
 
 select 'ALL COOP CHECKS PASSED' as result;

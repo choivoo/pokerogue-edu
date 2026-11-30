@@ -4,6 +4,7 @@
  */
 
 import { DIFFICULTIES, DIFFICULTY_RULES } from "#app/edu/difficulty";
+import { EDU_TITLE, EDU_VERSION } from "#app/edu/edu-info";
 import {
   manualSchool,
   NEIS_REGIONS,
@@ -78,7 +79,7 @@ export function showSetup(opts: SetupOptions = {}): Promise<LearnerProfile | nul
 
     card.append(
       el("div", { class: "ek-title", text: opts.title ?? "학습 설정" }),
-      el("div", { class: "ek-sub", text: "포케로그_국영수(초등) 1.0 · 과목과 학년을 고르면 그 학기 문제가 나와요" }),
+      el("div", { class: "ek-sub", text: `${EDU_TITLE} ${EDU_VERSION} · 과목과 학년을 고르면 그 학기 문제가 나와요` }),
     );
 
     /** 한 줄로 고르는 버튼 묶음 */
