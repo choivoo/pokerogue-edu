@@ -2,12 +2,13 @@ import { type CoopMember, type CoopState, coopApi } from "#app/edu/coop/coop-api
 import {
   COOP_OVERLAY_ID,
   COOP_WAIT_ID,
+  coopUiHooks,
   HELP_LINES,
   showCoopChoice,
   showCoopMenu,
   showCoopWait,
 } from "#app/edu/coop/coop-ui";
-import { clearActiveProfile, DEFAULT_PROFILE, saveProfile } from "#app/edu/profile";
+import { clearActiveProfile, DEFAULT_PROFILE, loadProfile, saveProfile } from "#app/edu/profile";
 import { currentUsername } from "#phases/math-gate-phase";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -71,6 +72,7 @@ describe("협동 화면", () => {
     const join = vi.spyOn(coopApi, "join");
     void showCoopMenu();
     btn("코드로 참가하기").click();
+    await vi.waitFor(() => expect(all("input").length).toBeGreaterThan(0));
     const input = all("input")[0] as HTMLInputElement;
     input.value = "ABC1O0";
     btn("참가").click();
@@ -82,6 +84,7 @@ describe("협동 화면", () => {
     vi.spyOn(coopApi, "join").mockRejectedValue(Object.assign(new Error("room full"), { code: "room full" }));
     void showCoopMenu();
     btn("코드로 참가하기").click();
+    await vi.waitFor(() => expect(all("input").length).toBeGreaterThan(0));
     (all("input")[0] as HTMLInputElement).value = " abc 234 ";
     btn("참가").click();
     await vi.waitFor(() => expect(text()).toContain("이미 두 명이 들어와 있는 방"));
@@ -122,17 +125,88 @@ describe("협동 화면", () => {
     expect(result.started?.state.room.status).toBe("IN_GAME");
   });
 
-  it("준비 완료는 학습 설정이 없으면 서버에 보내지 않고 안내한다", async () => {
+  it("학습 설정이 없으면 방 만들기 전에 설정 창이 뜬다 (협동만 시작해도 설정할 수 있다)", async () => {
     localStorage.clear();
+    const setup = vi.spyOn(coopUiHooks, "setup").mockResolvedValue({
+      ...DEFAULT_PROFILE,
+      subject: "eng",
+      difficulty: "hard",
+      nickname: "별이",
+    });
+    const create = vi.spyOn(coopApi, "create").mockResolvedValue(room([member(1)]));
+    vi.spyOn(coopApi, "state").mockResolvedValue(room([member(1)]));
+    void showCoopMenu();
+    btn("방 만들기").click();
+    await vi.waitFor(() => expect(create).toHaveBeenCalled());
+    expect(setup).toHaveBeenCalledTimes(1);
+    expect(setup.mock.calls[0][0]).toMatchObject({ title: "협동 · 학습 설정", allowCancel: true });
+    // 저장된 설정이 이후 준비 완료에 쓰인다
+    expect(loadProfile(currentUsername())?.subject).toBe("eng");
+  });
+
+  it("설정 창에서 취소하면 방을 만들지 않는다", async () => {
+    localStorage.clear();
+    vi.spyOn(coopUiHooks, "setup").mockResolvedValue(null);
+    const create = vi.spyOn(coopApi, "create");
+    void showCoopMenu();
+    btn("방 만들기").click();
+    await new Promise(r => setTimeout(r, 20));
+    expect(create).not.toHaveBeenCalled();
+    expect(btn("방 만들기")).toBeTruthy(); // 메뉴에 그대로 남아 있다
+  });
+
+  it("이미 학습 설정이 있으면 설정 창을 또 띄우지 않는다", async () => {
+    const setup = vi.spyOn(coopUiHooks, "setup");
+    vi.spyOn(coopApi, "create").mockResolvedValue(room([member(1)]));
+    vi.spyOn(coopApi, "state").mockResolvedValue(room([member(1)]));
+    void showCoopMenu();
+    btn("방 만들기").click();
+    await vi.waitFor(() => expect(text()).toContain("ABC234"));
+    expect(setup).not.toHaveBeenCalled();
+  });
+
+  it("코드로 참가하기도 설정이 없으면 먼저 설정 창이 뜬다", async () => {
+    localStorage.clear();
+    const setup = vi
+      .spyOn(coopUiHooks, "setup")
+      .mockResolvedValue({ ...DEFAULT_PROFILE, subject: "kor", nickname: "달이" });
+    void showCoopMenu();
+    btn("코드로 참가하기").click();
+    await vi.waitFor(() => expect(all("input").length).toBeGreaterThan(0)); // 코드 입력 화면이 열린다
+    expect(setup).toHaveBeenCalledTimes(1);
+  });
+
+  it("대기실에 '학습 설정' 버튼이 있고, 준비한 뒤에 바꾸면 바뀐 설정을 다시 알린다", async () => {
+    vi.spyOn(coopApi, "create").mockResolvedValue(room([member(1, { ready: true })]));
+    vi.spyOn(coopApi, "state").mockResolvedValue(room([member(1, { ready: true })]));
+    const ready = vi.spyOn(coopApi, "ready").mockResolvedValue(room([member(1, { ready: true })]));
+    vi.spyOn(coopUiHooks, "setup").mockResolvedValue({
+      ...DEFAULT_PROFILE,
+      subject: "kor",
+      difficulty: "extreme",
+      nickname: "별이",
+    });
+    void showCoopMenu();
+    btn("방 만들기").click();
+    await vi.waitFor(() => expect(btn("학습 설정")).toBeTruthy());
+    btn("학습 설정").click();
+    await vi.waitFor(() =>
+      expect(ready).toHaveBeenCalledWith("room-1", true, { subject: "kor", difficulty: "extreme" }),
+    );
+  });
+
+  it("준비 완료: 설정 창을 닫으면 준비하지 않고 안내한다", async () => {
     vi.spyOn(coopApi, "create").mockResolvedValue(room([member(1)]));
     vi.spyOn(coopApi, "state").mockResolvedValue(room([member(1)]));
     const ready = vi.spyOn(coopApi, "ready");
     void showCoopMenu();
     btn("방 만들기").click();
     await vi.waitFor(() => expect(text()).toContain("ABC234"));
+    localStorage.clear(); // 방에 들어온 뒤 설정이 사라진 경우
+    vi.spyOn(coopUiHooks, "setup").mockResolvedValue(null);
     btn("준비 완료").click();
+    await vi.waitFor(() => expect(text()).toContain("학습 설정"));
     expect(ready).not.toHaveBeenCalled();
-    expect(text()).toContain("학습 설정");
   });
 
   it("서버에 연결하지 못하면 알려 준다", async () => {

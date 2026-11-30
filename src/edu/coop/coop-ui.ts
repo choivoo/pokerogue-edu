@@ -6,7 +6,8 @@
 import { loggedInUser } from "#app/account";
 import { type CoopMember, type CoopState, coopApi, coopErrorText, watchRoom } from "#app/edu/coop/coop-api";
 import { canChoose, type GateChoice, normalizeRoomCode, previewMultiplier } from "#app/edu/coop/coop-rules";
-import { loadProfile } from "#app/edu/profile";
+import { loadProfile, setActiveProfile } from "#app/edu/profile";
+import { showSetup } from "#app/edu/setup-ui";
 import { baseCss, closeOverlay, el, isolateKeys } from "#app/edu/ui-kit";
 
 export const COOP_OVERLAY_ID = "edu-coop-overlay";
@@ -72,6 +73,34 @@ const nickname = (): string => {
   const user = loggedInUser?.username ?? "guest";
   return loadProfile(user)?.nickname || user;
 };
+
+/** 화면 함수 (시험에서 바꿔 끼울 수 있도록 객체로 둔다) */
+export const coopUiHooks = { setup: showSetup };
+
+/**
+ * 협동에 쓸 학습 설정(과목 · 학년 · 학기 · 단원 · 난이도 · 학교 · 반)을 확인한다.
+ * 아직 설정이 없으면(협동만 시작한 경우) 설정 창을 바로 띄워서 받는다.
+ * @param force - true 이면 이미 있어도 창을 띄워서 바꿀 수 있게 한다
+ * @returns 쓸 수 있는 설정이 있으면 true (창을 닫으면 false)
+ */
+async function ensureLearningProfile(force = false): Promise<boolean> {
+  const user = loggedInUser?.username ?? "guest";
+  const current = loadProfile(user);
+  if (current && !force) {
+    return true;
+  }
+  const p = await coopUiHooks.setup({
+    ...(current ? { initial: current } : {}),
+    allowCancel: true,
+    title: "협동 · 학습 설정",
+    confirmLabel: "저장",
+  });
+  if (!p) {
+    return false;
+  }
+  setActiveProfile(user, p);
+  return true;
+}
 
 /** 내 학습 설정 (대기실에서 준비할 때 서버에 알린다: 과목·난이도만) */
 function myLearning(): { subject: string; difficulty: string } | null {
@@ -139,7 +168,13 @@ export function showCoopMenu(): Promise<CoopMenuResult> {
           }
         }
       };
-      make.addEventListener("click", () => guard(() => coopApi.create(nickname())));
+      make.addEventListener("click", async () => {
+        // 협동만 시작해도 학습 설정(과목 · 난이도 · 단원 등)이 없으면 먼저 설정 창을 띄운다
+        if (!(await ensureLearningProfile())) {
+          return;
+        }
+        await guard(() => coopApi.create(nickname()));
+      });
       resume.addEventListener("click", () =>
         guard(async () => {
           const mine = await coopApi.mine();
@@ -151,7 +186,12 @@ export function showCoopMenu(): Promise<CoopMenuResult> {
           return mine;
         }),
       );
-      join.addEventListener("click", joinForm);
+      join.addEventListener("click", async () => {
+        if (!(await ensureLearningProfile())) {
+          return;
+        }
+        joinForm();
+      });
       help.addEventListener("click", helpScreen);
       back.addEventListener("click", () => finish(null));
     };
@@ -288,12 +328,12 @@ export function showCoopMenu(): Promise<CoopMenuResult> {
           attrs: { type: "button" },
         });
         ready.addEventListener("click", async () => {
-          const learning = myLearning();
-          if (!learning && !me?.ready) {
+          if (!me?.ready && !(await ensureLearningProfile())) {
             note.className = "ek-msg";
             note.textContent = coopErrorText("learning not set");
             return;
           }
+          const learning = myLearning();
           try {
             state = await coopApi.ready(room, !me?.ready, learning ?? { subject: "", difficulty: "" });
             render();
@@ -304,7 +344,27 @@ export function showCoopMenu(): Promise<CoopMenuResult> {
         });
         const leaveBtn = el("button", { class: "ghost", text: "방 나가기", attrs: { type: "button" } });
         leaveBtn.addEventListener("click", leave);
-        const buttons: HTMLElement[] = resuming ? [] : [ready];
+        // 대기실에서 과목 · 난이도 · 단원을 언제든 바꿀 수 있다 (준비한 뒤에 바꾸면 바뀐 설정을 다시 알린다)
+        const settingsBtn = el("button", { class: "ghost", text: "학습 설정", attrs: { type: "button" } });
+        settingsBtn.addEventListener("click", async () => {
+          if (!(await ensureLearningProfile(true))) {
+            return;
+          }
+          const learning = myLearning();
+          if (me?.ready && learning) {
+            try {
+              state = await coopApi.ready(room, true, learning);
+              render();
+            } catch (e) {
+              note.className = "ek-msg";
+              note.textContent = coopErrorText((e as { code?: string }).code ?? "");
+            }
+          } else {
+            note.className = "ek-msg ok";
+            note.textContent = "학습 설정을 저장했어요. 준비 완료를 눌러 주세요.";
+          }
+        });
+        const buttons: HTMLElement[] = resuming ? [] : [ready, settingsBtn];
         if (resuming && me?.host) {
           const resumeBtn = el("button", { class: "go", text: "이어서 시작", attrs: { type: "button" } });
           resumeBtn.disabled = !(state.members.length === 2 && state.members.every(m => m.online));
