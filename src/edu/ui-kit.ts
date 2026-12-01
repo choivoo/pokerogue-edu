@@ -12,7 +12,7 @@ export function releaseGameKeys(): void {
 
 /** 화면 크기에 맞춰 커지고 작아지는 단위(--s)와 공통 모양 */
 export const baseCss = (id: string, accent = "#f8d030", border = "#707890"): string => `
-#${id}{--s:min(1px,0.112vh,0.15vw);--f:1;position:fixed;inset:0;z-index:2147483002;display:flex;align-items:center;justify-content:center;
+#${id}{--s:min(1px,0.112vh,0.15vw);--f:var(--edu-font,1);position:fixed;inset:0;z-index:2147483002;display:flex;align-items:center;justify-content:center;
   background:radial-gradient(ellipse at center,rgba(24,28,56,.78),rgba(6,6,16,.93));
   font-family:emerald,pkmnems,"Noto Sans KR","Malgun Gothic",sans-serif;color:#f8f8f8;line-height:1.1;
   touch-action:manipulation;animation:ek-fade .25s ease-out}
@@ -46,7 +46,8 @@ export const baseCss = (id: string, accent = "#f8d030", border = "#707890"): str
 @keyframes ek-fade{from{opacity:0}}
 @keyframes ek-pop{from{transform:scale(.8);opacity:0}}
 @keyframes ek-out{to{opacity:0;transform:scale(1.05)}}
-@media (orientation:portrait){#${id}{--s:min(1px,0.15vw);--f:1.35}}
+@media (orientation:portrait){#${id}{--s:min(1px,0.15vw);--f:calc(1.35 * var(--edu-font,1))}}
+.edu-contrast #${id}{filter:contrast(1.3) brightness(1.08)}
 `;
 
 export function el<K extends keyof HTMLElementTagNameMap>(

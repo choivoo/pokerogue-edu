@@ -1,5 +1,6 @@
 import { pokerogueApi } from "#api/api";
 import { loggedInUser, updateUserInfo } from "#app/account";
+import { showReport } from "#app/edu/learn/report-ui";
 import { getActiveProfile, setActiveProfile } from "#app/edu/profile";
 import { showRanking } from "#app/edu/ranking-ui";
 import { loadStats } from "#app/edu/stats";
@@ -46,6 +47,7 @@ type ConditionalMenu = {
 enum MenuOptions {
   LEARNING,
   RANKING,
+  REPORT,
   GAME_SETTINGS,
   ACHIEVEMENTS,
   STATS,
@@ -62,6 +64,7 @@ enum MenuOptions {
 const CUSTOM_MENU_LABELS: Partial<Record<MenuOptions, string>> = {
   [MenuOptions.LEARNING]: "학습 설정",
   [MenuOptions.RANKING]: "랭킹",
+  [MenuOptions.REPORT]: "학습 리포트",
 };
 
 let wikiUrl = import.meta.env.VITE_WIKI_URL;
@@ -615,6 +618,10 @@ export class MenuUiHandler extends OptionSelectUiHandler {
         success = true;
         break;
       }
+      case MenuOptions.REPORT:
+        showReport({ username: currentUsername() });
+        success = true;
+        break;
       case MenuOptions.GAME_SETTINGS:
         ui.setOverlayMode(UiMode.SETTINGS_GENERAL);
         success = true;

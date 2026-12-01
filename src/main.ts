@@ -2,6 +2,7 @@ import "#app/polyfills"; // All polyfills MUST be loaded first for side effects
 import "#init/init-manifest"; // initializes the manifest, must be done *before* i18n is initialized due to being used for caching
 import "#app/i18n"; // Initializes i18n on import
 
+import { applyA11y, loadA11y } from "#app/edu/care/a11y-store";
 import { maybeShowDiagnostics } from "#app/edu/diagnose";
 import { installErrorCollector } from "#app/edu/infra/errors";
 import { isEnabled } from "#app/edu/infra/flags";
@@ -20,6 +21,11 @@ try {
   runMigrations(localStorage);
 } catch {
   // 저장소를 못 쓰면 건너뛴다
+}
+try {
+  applyA11y(loadA11y());
+} catch {
+  // 저장소를 못 쓰면 기본 모양
 }
 if (isEnabled("errorCollector")) {
   installErrorCollector();
