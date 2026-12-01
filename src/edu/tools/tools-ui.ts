@@ -1,5 +1,8 @@
 /** 학습 도구 허브: 오답 노트 · 맞춤 플랜 · 단원 평가 · 총정리 · 분석 · 기록 카드 · 저금통 · 위시리스트 · 시즌 패스 · 기념일 · 진급 · 설정 */
 
+import { loadA11y, saveA11y } from "#app/edu/care/a11y-store";
+import { COLORBLIND_NAMES, nextColorBlind, nextTouchScale } from "#app/edu/care/care";
+import { showHelp, showTutorial } from "#app/edu/care/help";
 import { DIFFICULTY_RULES } from "#app/edu/difficulty";
 import { attendanceStreak, titleFor } from "#app/edu/game/rules";
 import { loadWallet } from "#app/edu/game/wallet";
@@ -447,6 +450,49 @@ export function showTools(opts: { username: string } & ToolsDeps): Promise<void>
       });
       box.append(b);
     };
+    const a11yPanel: Panel = (box, sayHere, rerender) => {
+      const a = loadA11y();
+      const set = (patch: Partial<ReturnType<typeof loadA11y>>, msg: string) => {
+        saveA11y({ ...loadA11y(), ...patch });
+        sayHere(msg);
+        rerender();
+      };
+      box.append(
+        item(
+          `색약 모드: ${COLORBLIND_NAMES[a.colorBlind]}`,
+          "맞음·틀림 색을 보기 쉬운 색으로 바꿔요. ✔ ✖ 표시도 함께 보여요.",
+        ),
+        btn("색약 모드 바꾸기", () => set({ colorBlind: nextColorBlind(a.colorBlind) }, "색약 모드를 바꿨어요.")),
+        item(
+          `저학년 모드: ${a.juniorMode ? "켜짐" : "꺼짐"}`,
+          "글자를 크게(×1.25 이상), 버튼을 크게(×1.5 이상) 만들어요.",
+        ),
+        btn(a.juniorMode ? "저학년 모드 끄기" : "저학년 모드 켜기", () =>
+          set({ juniorMode: !a.juniorMode }, "저학년 모드를 바꿨어요."),
+        ),
+        item(
+          `지원 모드: ${a.supportMode ? "켜짐" : "꺼짐"}`,
+          "제한 시간이 없어지고 틀려도 2번 더 시도할 수 있어요. 천천히 풀고 싶을 때 써요.",
+        ),
+        btn(a.supportMode ? "지원 모드 끄기" : "지원 모드 켜기", () =>
+          set({ supportMode: !a.supportMode }, "지원 모드를 바꿨어요."),
+        ),
+        item(`야간 모드: ${a.nightMode ? "켜짐" : "꺼짐"}`, "화면을 조금 어둡고 따뜻하게 보여 줘서 눈이 편해요."),
+        btn(a.nightMode ? "야간 모드 끄기" : "야간 모드 켜기", () =>
+          set({ nightMode: !a.nightMode }, "야간 모드를 바꿨어요."),
+        ),
+        item(`터치 영역 크기: ×${a.touchScale}`, "버튼 높이를 키워요. 손가락이 작거나 크면 바꿔 보세요."),
+        btn("터치 영역 크기 바꾸기", () =>
+          set({ touchScale: nextTouchScale(a.touchScale) }, "터치 영역 크기를 바꿨어요."),
+        ),
+        item("도움말", "어려운 낱말을 쉬운 말과 영어 뜻으로 설명해요."),
+        btn("도움말 열기", async () => {
+          root.style.display = "none";
+          await showHelp({ onTutorial: () => void showTutorial() });
+          root.style.display = "";
+        }),
+      );
+    };
     // #endregion
 
     const PANELS: { id: string; label: string; panel: Panel }[] = [
@@ -462,6 +508,7 @@ export function showTools(opts: { username: string } & ToolsDeps): Promise<void>
       { id: "anniv", label: "🎂 기념일", panel: annivPanel },
       { id: "promote", label: "🎒 진급", panel: promotePanel },
       { id: "settings", label: "⚙️ 설정", panel: settingsPanel },
+      { id: "a11y", label: "♿ 편의·접근성", panel: a11yPanel },
     ];
 
     const close = el("button", { class: "go", text: "닫기", attrs: { type: "button" } });

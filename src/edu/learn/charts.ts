@@ -74,7 +74,9 @@ export function growthChart(list: readonly Attempt[], now: number, days = 14): S
     const hAll = (d.solved / max) * (H - 40);
     const hOk = (d.perfect / max) * (H - 40);
     s.append(node("rect", { x: x + 3, y: H - 22 - hAll, width: bw - 6, height: hAll, fill: "#6878a8", rx: 3 }));
-    s.append(node("rect", { x: x + 3, y: H - 22 - hOk, width: bw - 6, height: hOk, fill: "#58d068", rx: 3 }));
+    const ok = node("rect", { x: x + 3, y: H - 22 - hOk, width: bw - 6, height: hOk, fill: "#58d068", rx: 3 });
+    ok.style.fill = "var(--edu-good,#58d068)";
+    s.append(ok);
     if (i % 2 === (days - 1) % 2) {
       s.append(
         node(
@@ -98,16 +100,18 @@ export function kindChart(stats: readonly KindStat[], limit = 6): SVGSVGElement 
     const y = 6 + i * rowH;
     s.append(node("text", { x: 4, y: y + 15, "font-size": 13, fill: "#f8f8f8" }, r.kind.slice(0, 16)));
     s.append(node("rect", { x: 150, y, width: 330, height: 18, fill: "#303858", rx: 4 }));
-    s.append(
-      node("rect", {
-        x: 150,
-        y,
-        width: Math.round(330 * r.perfectRate),
-        height: 18,
-        fill: r.perfectRate < 0.7 ? "#e0a020" : "#58d068",
-        rx: 4,
-      }),
-    );
+    const weak = r.perfectRate < 0.7;
+    const barRect = node("rect", {
+      x: 150,
+      y,
+      width: Math.round(330 * r.perfectRate),
+      height: 18,
+      fill: weak ? "#e0a020" : "#58d068",
+      rx: 4,
+    });
+    // 색약 모드: 색은 설정에서 바뀌는 변수로, 모양(막대 길이)과 숫자도 함께 보여 준다
+    barRect.style.fill = weak ? "var(--edu-warn,#e0a020)" : "var(--edu-good,#58d068)";
+    s.append(barRect);
     s.append(
       node(
         "text",
@@ -154,16 +158,19 @@ export function hourChart(stats: readonly HourStat[]): SVGSVGElement {
   const bw = (W - 20) / 24;
   stats.forEach(h => {
     const ht = (h.tries / max) * 80;
-    s.append(
-      node("rect", {
-        x: 10 + h.hour * bw + 2,
-        y: 90 - ht,
-        width: bw - 4,
-        height: ht,
-        fill: h.tries >= 5 && h.perfectRate >= 0.8 ? "#58d068" : "#6878a8",
-        rx: 2,
-      }),
-    );
+    const good = h.tries >= 5 && h.perfectRate >= 0.8;
+    const hb = node("rect", {
+      x: 10 + h.hour * bw + 2,
+      y: 90 - ht,
+      width: bw - 4,
+      height: ht,
+      fill: good ? "#58d068" : "#6878a8",
+      rx: 2,
+    });
+    if (good) {
+      hb.style.fill = "var(--edu-good,#58d068)";
+    }
+    s.append(hb);
     if (h.hour % 3 === 0) {
       s.append(
         node(

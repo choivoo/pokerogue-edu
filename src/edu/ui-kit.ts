@@ -26,7 +26,7 @@ export const baseCss = (id: string, accent = "#f8d030", border = "#707890"): str
 #${id} .ek-h{font-size:calc(28 * var(--s) * var(--f));color:#f8d030;margin:calc(12 * var(--s)) 0 calc(6 * var(--s))}
 #${id} .ek-row{display:flex;flex-wrap:wrap;gap:calc(8 * var(--s));align-items:center}
 #${id} .ek-row.grow>*{flex:1}
-#${id} button{font-family:inherit;font-size:calc(32 * var(--s) * var(--f));min-height:calc(58 * var(--s));padding:0 calc(14 * var(--s));border:0;border-radius:calc(9 * var(--s));
+#${id} button{font-family:inherit;font-size:calc(32 * var(--s) * var(--f));min-height:calc(58 * var(--s) * var(--edu-touch,1));padding:0 calc(14 * var(--s));border:0;border-radius:calc(9 * var(--s));
   cursor:pointer;color:#f8f8f8;background:#4858a0;box-shadow:inset 0 calc(-5 * var(--s)) 0 #283070;line-height:1.1}
 #${id} button:hover{filter:brightness(1.15)}
 #${id} button:active{transform:translateY(calc(2 * var(--s)))}
@@ -40,7 +40,7 @@ export const baseCss = (id: string, accent = "#f8d030", border = "#707890"): str
   border:calc(4 * var(--s)) solid #6878a8;border-radius:calc(9 * var(--s));min-width:0;outline:none;user-select:text;-webkit-user-select:text}
 #${id} input:focus{border-color:#f8d030}
 #${id} .ek-msg{min-height:calc(40 * var(--s));font-size:calc(26 * var(--s) * var(--f));margin-top:calc(8 * var(--s));color:#ffc0b8}
-#${id} .ek-msg.ok{color:#b0f8b8}
+#${id} .ek-msg.ok{color:var(--edu-good,#b0f8b8)}
 #${id} .ek-note{font-size:calc(22 * var(--s) * var(--f));color:#9fb0e8;margin-top:calc(6 * var(--s))}
 #${id}.closing{animation:ek-out .3s forwards}
 @keyframes ek-fade{from{opacity:0}}
@@ -48,6 +48,8 @@ export const baseCss = (id: string, accent = "#f8d030", border = "#707890"): str
 @keyframes ek-out{to{opacity:0;transform:scale(1.05)}}
 @media (orientation:portrait){#${id}{--s:min(1px,0.15vw);--f:calc(1.35 * var(--edu-font,1))}}
 .edu-contrast #${id}{filter:contrast(1.3) brightness(1.08)}
+.edu-night #${id}{filter:brightness(.82) sepia(.25)}
+.edu-night.edu-contrast #${id}{filter:contrast(1.2) brightness(.9) sepia(.2)}
 `;
 
 export function el<K extends keyof HTMLElementTagNameMap>(

@@ -60,13 +60,13 @@ describe("학습 도구 화면", () => {
       rankingConsent: true,
     });
 
-  it("12개 도구 버튼이 있고, 돌아가기로 목록에 돌아온다", () => {
+  it("13개 도구 버튼이 있고, 돌아가기로 목록에 돌아온다", () => {
     void showTools({ username: "u", now: NOW });
-    expect(document.querySelectorAll(`#${TOOLS_OVERLAY_ID} [data-panel]`)).toHaveLength(12);
+    expect(document.querySelectorAll(`#${TOOLS_OVERLAY_ID} [data-panel]`)).toHaveLength(13);
     openPanel("plan");
     expect(text()).toContain("맞춤 플랜");
     btn("도구 목록").click();
-    expect(document.querySelectorAll(`#${TOOLS_OVERLAY_ID} [data-panel]`)).toHaveLength(12);
+    expect(document.querySelectorAll(`#${TOOLS_OVERLAY_ID} [data-panel]`)).toHaveLength(13);
   });
   it("오답 노트: 비어 있으면 안내, 있으면 해설이 보이고, 다시 풀어 맞히면 지워진다", async () => {
     void showTools({ username: "u", now: NOW });
@@ -329,6 +329,47 @@ describe("학습 도구 화면", () => {
     btn("정말요").click();
     expect(text()).toContain("졸업을 축하해요");
     expect(getActiveProfile("u")!.grade).toBe(6);
+  });
+  it("접근성 패널: 색약·저학년·지원·야간·터치 설정이 저장되고 화면 변수에 적용된다", () => {
+    void showTools({ username: "u", now: NOW });
+    openPanel("a11y");
+    expect(text()).toContain("색약 모드: 사용 안 함");
+    btn("색약 모드 바꾸기").click();
+    expect(text()).toContain("색약 모드: 적색약");
+    expect(document.documentElement.style.getPropertyValue("--edu-good")).toBe("#4890e8");
+    btn("저학년 모드 켜기").click();
+    expect(text()).toContain("저학년 모드: 켜짐");
+    expect(document.documentElement.classList.contains("edu-junior")).toBe(true);
+    btn("지원 모드 켜기").click();
+    expect(JSON.parse(localStorage.getItem("pkr_edu_a11y")!).supportMode).toBe(true);
+    btn("야간 모드 켜기").click();
+    expect(document.documentElement.classList.contains("edu-night")).toBe(true);
+    btn("터치 영역 크기 바꾸기").click();
+    expect(text()).toContain("터치 영역 크기: ×2"); // 저학년 모드의 1.5에서 한 단계 위
+    btn("저학년 모드 끄기").click();
+    btn("야간 모드 끄기").click();
+    expect(document.documentElement.classList.contains("edu-night")).toBe(false);
+    document.documentElement.removeAttribute("style");
+    document.documentElement.className = "";
+  });
+  it("접근성 패널에서 도움말이 열린다", async () => {
+    void showTools({ username: "u", now: NOW });
+    openPanel("a11y");
+    btn("도움말 열기").click();
+    expect(document.getElementById("edu-help-overlay")).not.toBeNull();
+    document.getElementById("edu-help-overlay")!.remove();
+  });
+  it("위시리스트 비우기", () => {
+    give("u", 15);
+    void showTools({ username: "u", now: NOW });
+    openPanel("wish");
+    const select = document.querySelector<HTMLSelectElement>(`#${TOOLS_OVERLAY_ID} select`)!;
+    select.value = "theme:sea";
+    btn("위시리스트에 담기").click();
+    expect(text()).toContain("갖고 싶은 것: 테마 바다");
+    btn("위시리스트 비우기").click();
+    expect(text()).not.toContain("갖고 싶은 것: 테마 바다");
+    expect(text()).toContain("위시리스트를 비웠어요");
   });
   it("설정: 난이도 자동 보정 켜기·끄기, 공용 PC 모드는 두 번 눌러야 켜진다", () => {
     void showTools({ username: "u", now: NOW });

@@ -1,5 +1,6 @@
 import { pokerogueApi } from "#api/api";
 import { loggedInUser, updateUserInfo } from "#app/account";
+import { isTutorialDone, showTutorial } from "#app/edu/care/help";
 import { showReport } from "#app/edu/learn/report-ui";
 import { getActiveProfile, setActiveProfile } from "#app/edu/profile";
 import { showRanking } from "#app/edu/ranking-ui";
@@ -620,6 +621,10 @@ export class MenuUiHandler extends OptionSelectUiHandler {
       }
       case MenuOptions.REPORT:
         showReport({ username: currentUsername() });
+        // 처음 여는 사람에게는 쉬운 안내를 한 번 보여 준다
+        if (!isTutorialDone()) {
+          void showTutorial();
+        }
         success = true;
         break;
       case MenuOptions.GAME_SETTINGS:

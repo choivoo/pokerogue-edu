@@ -39,7 +39,7 @@ if (!indexHtml.includes("./news.js")) {
     indexPath,
     indexHtml.replace(
       "</body>",
-      '<script src="./news.js"></script>\n<p style="text-align:center;padding:16px"><a href="./notes.html" style="color:#f8d030">패치 노트</a> · <a href="./parents.html" style="color:#f8d030">보호자 안내</a> · <a href="./teachers.html" style="color:#f8d030">교사 안내</a> · <a href="./world.html" style="color:#f8d030">세계관</a></p>\n</body>',
+      '<script src="./news.js"></script>\n<script src="./events.js"></script>\n<script src="./quiz.js"></script>\n<p style="text-align:center;padding:16px"><a href="./notes.html" style="color:#f8d030">패치 노트</a> · <a href="./parents.html" style="color:#f8d030">보호자 안내</a> · <a href="./teachers.html" style="color:#f8d030">교사 안내</a> · <a href="./world.html" style="color:#f8d030">세계관</a> · <a href="./guide.html" style="color:#f8d030">학습 가이드</a> · <a href="./gallery.html" style="color:#f8d030">갤러리</a></p>\n</body>',
     ),
   );
 }

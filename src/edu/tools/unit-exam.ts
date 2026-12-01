@@ -1,4 +1,5 @@
 /** 단원 평가 / 시험 대비 (#155): 고른 단원에서 10문제를 연달아 풀고 점수와 약한 유형을 알려 준다. */
+import { effectiveRule } from "#app/edu/care/a11y-store";
 import { DIFFICULTY_RULES } from "#app/edu/difficulty";
 import type { LearnerProfile } from "#app/edu/profile";
 import type { Question } from "#app/edu/question";
@@ -92,7 +93,7 @@ export async function runUnitExam(opts: {
       names: [],
       streak: 0,
       bonus: 0,
-      rule: DIFFICULTY_RULES[profile.difficulty],
+      rule: effectiveRule(DIFFICULTY_RULES[profile.difficulty]),
       question: () => q,
       ...(opts.onMiss ? { onMiss: opts.onMiss } : {}),
     });

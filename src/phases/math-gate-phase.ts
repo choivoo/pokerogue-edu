@@ -1,4 +1,5 @@
 import { loggedInUser } from "#app/account";
+import { effectiveRule } from "#app/edu/care/a11y-store";
 import { type CoopState, coopApi } from "#app/edu/coop/coop-api";
 import { getCoopBattle } from "#app/edu/coop/coop-battle";
 import { advanceCoopFloor, CoopGateAborted, runCoopGate } from "#app/edu/coop/coop-gate";
@@ -180,7 +181,8 @@ export class MathGatePhase extends Phase {
       void this.coopAsk(wave, user, profile);
       return;
     }
-    const rule = DIFFICULTY_RULES[profile.difficulty];
+    // 지원 모드(설정)를 켰으면 제한 시간이 없고 오답을 2번 더 허용한다
+    const rule = effectiveRule(DIFFICULTY_RULES[profile.difficulty]);
     const names = globalScene
       .getPlayerParty()
       .map(p => p.getNameToRender({ useIllusion: false }))
