@@ -210,4 +210,22 @@ describe("학습 리포트 화면", () => {
     expect(text()).toContain("이미 복습 쉬는 날");
     expect(JSON.parse(localStorage.getItem("pkr_edu_wallet:u") ?? "{}").points).toBe(5);
   });
+  it("박물관·음악 감상실·꾸미기·화면 저장·언어 버튼이 있고 아바타가 보인다", () => {
+    showReport({ username: "u" });
+    for (const label of ["박물관", "음악 감상실", "꾸미기", "화면 저장", "언어: 한국어"]) {
+      expect(btn(label), label).toBeTruthy();
+    }
+    expect(text()).toContain("내 아바타 🙂");
+    btn("화면 저장").click(); // 시험에서는 게임 화면이 없다
+    return vi.waitFor(() => expect(text()).toContain("저장할 게임 화면이 없어요"));
+  });
+  it("언어를 English 로 바꾸면 화면이 영어로 다시 그려지고 한국어로 되돌릴 수 있다", () => {
+    showReport({ username: "u" });
+    btn("언어: 한국어").click();
+    expect(text()).toContain("My Learning Report");
+    expect(text()).toContain("Language: English");
+    btn("Language: English").click();
+    expect(text()).toContain("내 학습 리포트");
+    expect(document.querySelectorAll(`#${REPORT_OVERLAY_ID}`)).toHaveLength(1);
+  });
 });

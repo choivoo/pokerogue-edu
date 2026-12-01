@@ -19,9 +19,9 @@ export const baseCss = (id: string, accent = "#f8d030", border = "#707890"): str
 #${id} *{box-sizing:border-box}
 #${id} .ek-card{position:relative;width:calc(780 * var(--s));max-width:96vw;max-height:96vh;overflow:auto;background:#283048;
   border:calc(5 * var(--s)) solid #f8f8f8;border-radius:calc(12 * var(--s));
-  box-shadow:0 0 0 calc(5 * var(--s)) #303040,0 0 0 calc(10 * var(--s)) ${border},0 calc(16 * var(--s)) calc(60 * var(--s)) #000c;
+  box-shadow:0 0 0 calc(5 * var(--s)) #303040,0 0 0 calc(10 * var(--s)) var(--edu-border,${border}),0 calc(16 * var(--s)) calc(60 * var(--s)) #000c;
   padding:calc(16 * var(--s)) calc(22 * var(--s)) calc(18 * var(--s));animation:ek-pop .35s cubic-bezier(.2,1.4,.4,1)}
-#${id} .ek-title{font-size:calc(50 * var(--s) * var(--f));color:${accent};text-shadow:calc(3 * var(--s)) calc(3 * var(--s)) 0 #685010}
+#${id} .ek-title{font-size:calc(50 * var(--s) * var(--f));color:var(--edu-accent,${accent});text-shadow:calc(3 * var(--s)) calc(3 * var(--s)) 0 #685010}
 #${id} .ek-sub{font-size:calc(26 * var(--s) * var(--f));color:#b8c8f8;margin:calc(4 * var(--s)) 0 calc(10 * var(--s))}
 #${id} .ek-h{font-size:calc(28 * var(--s) * var(--f));color:#f8d030;margin:calc(12 * var(--s)) 0 calc(6 * var(--s))}
 #${id} .ek-row{display:flex;flex-wrap:wrap;gap:calc(8 * var(--s));align-items:center}

@@ -1,13 +1,14 @@
 import { loggedInUser } from "#app/account";
 import { type CoopState, coopApi } from "#app/edu/coop/coop-api";
 import { getCoopBattle } from "#app/edu/coop/coop-battle";
-import { advanceCoopFloor, runCoopGate } from "#app/edu/coop/coop-gate";
+import { advanceCoopFloor, CoopGateAborted, runCoopGate } from "#app/edu/coop/coop-gate";
 import { seededRng } from "#app/edu/coop/coop-rules";
 import { coopSession, isCoopActive } from "#app/edu/coop/coop-session";
 import { showCoopChoice, showCoopWait } from "#app/edu/coop/coop-ui";
 import { DIFFICULTY_RULES, pointsFor } from "#app/edu/difficulty";
 import { isReviewSkipped } from "#app/edu/game/shop";
 import { rewardSolve } from "#app/edu/game/wallet";
+import { getLang } from "#app/edu/i18n/lang";
 import { loadAttempts, recordAttempt } from "#app/edu/learn/history";
 import { buildReviewQueue, dueNow } from "#app/edu/learn/review";
 import { getActiveProfile, type LearnerProfile, setActiveProfile } from "#app/edu/profile";
@@ -16,6 +17,11 @@ import { pickQuestion } from "#app/edu/select";
 import { showSetup } from "#app/edu/setup-ui";
 import { recordSolve } from "#app/edu/stats";
 import { showStory } from "#app/edu/story/story";
+import { runBoss, showBossResult } from "#app/edu/world/boss";
+import { applyTheme } from "#app/edu/world/cosmetics";
+import { loadCounters } from "#app/edu/world/counters";
+import { showZoneBanner } from "#app/edu/world/zone-ui";
+import { isBossFloor } from "#app/edu/world/zones";
 import { audioManager } from "#app/global-audio-manager";
 import { globalScene } from "#app/global-scene";
 import { showMathGate } from "#app/math/math-gate-ui";
@@ -125,6 +131,11 @@ export class MathGatePhase extends Phase {
     super.start();
 
     const wave = globalScene.currentBattle?.waveIndex ?? 0;
+    try {
+      applyTheme(loadCounters(currentUsername()).theme);
+    } catch {
+      // 테마를 못 바꿔도 게임에는 영향이 없다
+    }
     if (!needsMathGate(wave)) {
       this.end();
       return;
@@ -162,7 +173,7 @@ export class MathGatePhase extends Phase {
     mathGateHooks
       .show({
         wave,
-        lang: "ko",
+        lang: getLang(),
         names,
         streak: mathGateState.streak,
         bonus: 1,
@@ -233,6 +244,8 @@ export class MathGatePhase extends Phase {
         });
         // 10층마다 선생님 이야기 카드 (게임을 막지 않는다)
         showStory(wave + 1);
+        // 새 지역에 들어가면 안내 카드
+        showZoneBanner(wave + 1);
         // 학습 포인트(이 기기 지갑, 랭킹 점수와 별개): 연속 정답 콤보가 붙는다
         rewardSolve(user, result.perfect, result.level, mathGateState.streak, Date.now() - startedAt);
         // 랭킹 서버에 올린다 (실패해도 게임은 계속된다)
@@ -246,6 +259,14 @@ export class MathGatePhase extends Phase {
         const luck = Math.min(mathGateState.streak, 10) * 0.15 + rule.rewardLuck;
         for (const mode of planRewards(result.perfect, mathGateState.streak)) {
           globalScene.phaseManager.unshiftNew("MathRewardPhase", mode, luck);
+        }
+        // 지역의 마지막 층(25, 50, …)에는 보스 퀴즈. 이겨도 져도 게임은 계속된다.
+        if (isBossFloor(wave + 1)) {
+          void runBoss({ username: user, profile, floor: wave + 1, names, show: mathGateHooks.show })
+            .then(o => o && showBossResult(o))
+            .catch(() => {})
+            .finally(() => this.end());
+          return;
         }
         this.end();
       });
@@ -304,9 +325,12 @@ export class MathGatePhase extends Phase {
     let hints = 0;
     let ms = 0;
     try {
+      // 협동 방을 나가면(세션이 끝나면) 서버를 두드리는 대기 루프도 멈춘다
+      const left = () => coopSession.room !== room;
       const res = await runCoopGate({
         api: coopApi,
         room,
+        shouldAbort: left,
         chooseUi: info => mathGateHooks.coopChoose(info),
         waitUi: m => mathGateHooks.coopWait(m),
         solveUi: async ({ seed }) => {
@@ -361,13 +385,18 @@ export class MathGatePhase extends Phase {
         }
       }
       // 두 사람이 모두 보상을 받으면 서버의 층이 올라간다
-      await advanceCoopFloor(coopApi, room, res.floor);
+      await advanceCoopFloor(coopApi, room, res.floor, { shouldAbort: left });
       if (res.multiplier > 0) {
         this.scheduleCoopRewards(res.state, res.multiplier, wave);
       }
     } catch (e) {
       // 협동 서버와 연결이 끊어졌거나 방에서 쫓겨난 경우: 다음 층으로 넘어가지 않고 멈춘다.
       // (몰래 보상만 받고 넘어가는 일이 없도록 한다. 새로고침하고 이어하기를 누르면 같은 관문부터 다시 한다.)
+      if (e instanceof CoopGateAborted) {
+        // 방을 일부러 나간 경우: 안내 없이 조용히 멈춘다
+        mathGateHooks.coopWait(null);
+        return;
+      }
       console.warn("협동 관문 중단", e);
       mathGateHooks.coopWait("협동 서버와 연결이 끊어졌어요. 페이지를 새로고침한 뒤 협동 이어하기를 눌러 주세요.");
       return;

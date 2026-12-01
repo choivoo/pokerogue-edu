@@ -10,6 +10,7 @@ import { buyRetry, isDoneToday, runDaily } from "#app/edu/extra/daily";
 import { attendanceStreak, streakDayBonus, titleFor } from "#app/edu/game/rules";
 import { buySkipReview, isReviewSkipped } from "#app/edu/game/shop";
 import { loadWallet, RETRY_COST } from "#app/edu/game/wallet";
+import { getLang, type Lang, setLang, tr, translateTree } from "#app/edu/i18n/lang";
 import { makeBackup, parseBackup } from "#app/edu/infra/backup";
 import { assessRecent } from "#app/edu/infra/cheat";
 import { eraseLocalData } from "#app/edu/infra/erase";
@@ -28,6 +29,12 @@ import { SAFE_PHRASES } from "#app/edu/social/social";
 import { loadStats, saveStats } from "#app/edu/stats";
 import { showClassView } from "#app/edu/teacher/class-ui";
 import { baseCss, closeOverlay, el, isolateKeys } from "#app/edu/ui-kit";
+import { applyTheme } from "#app/edu/world/cosmetics";
+import { loadCounters } from "#app/edu/world/counters";
+import { showDressUp } from "#app/edu/world/dressup-ui";
+import { showMuseum } from "#app/edu/world/museum";
+import { showMusic } from "#app/edu/world/music";
+import { takePhoto } from "#app/edu/world/photo";
 
 export const REPORT_OVERLAY_ID = "edu-report-overlay";
 export const WEEKLY_GOAL = 20;
@@ -88,6 +95,7 @@ export function showReport(opts: { username: string; now?: number }): void {
   card.append(
     el("div", { class: "ek-title", text: "📚 내 학습 리포트" }),
     el("div", { class: "ek-sub", text: "이 기기에 저장된 풀이 기록으로 만들어요." }),
+    el("div", { class: "rp-line", text: `내 아바타 ${loadCounters(username).avatar}` }),
     el(
       "div",
       { class: "rp-line" },
@@ -134,7 +142,7 @@ export function showReport(opts: { username: string; now?: number }): void {
 
   const msg = el("div", { class: "ek-msg" });
   const setMsg = (t: string, ok = true) => {
-    msg.textContent = t;
+    msg.textContent = tr(t);
     msg.className = `ek-msg${ok ? " ok" : ""}`;
   };
 
@@ -290,6 +298,49 @@ export function showReport(opts: { username: string; now?: number }): void {
       r === "ok",
     );
   });
+  // 둘러보기: 박물관 · 음악 감상실 · 꾸미기 · 화면 저장 · 언어
+  const extraBtn = (label: string, run: () => Promise<unknown> | unknown) => {
+    const b = el("button", { class: "ghost", text: label, attrs: { type: "button" } });
+    b.addEventListener("click", async () => {
+      root.style.display = "none";
+      try {
+        await run();
+      } finally {
+        root.style.display = "";
+      }
+    });
+    return b;
+  };
+  const photoBtn = el("button", { class: "ghost", text: "📷 화면 저장", attrs: { type: "button" } });
+  photoBtn.addEventListener("click", async () => {
+    root.style.display = "none"; // (안내 창은 화면 캔버스에 찍히지 않지만, 저장하는 동안 깔끔하게 숨긴다)
+    const ok = await takePhoto();
+    root.style.display = "";
+    setMsg(
+      ok ? "게임 화면을 그림 파일로 저장했어요." : "저장할 게임 화면이 없어요. 게임 중에 메뉴에서 열어 주세요.",
+      ok,
+    );
+  });
+  const langBtn = el("button", {
+    class: "ghost",
+    text: getLang() === "en" ? "언어: English" : "언어: 한국어",
+    attrs: { type: "button" },
+  });
+  langBtn.addEventListener("click", () => {
+    const next: Lang = getLang() === "en" ? "ko" : "en";
+    setLang(next);
+    showReport({ username, now }); // 새로 그려서 바로 적용
+  });
+  const worldRow = el(
+    "div",
+    { class: "ek-row grow" },
+    extraBtn("🏛️ 박물관", () => showMuseum({ username })),
+    extraBtn("🎵 음악 감상실", () => showMusic({ username })),
+    extraBtn("🎨 꾸미기", () => showDressUp({ username })),
+    photoBtn,
+    langBtn,
+  );
+  worldRow.style.marginTop = "calc(8 * var(--s))";
   let limit = loadLimit();
   const limitBtn = el("button", { class: "ghost", text: "", attrs: { type: "button" } });
   const limitLabel = () => (limit === 0 ? "쉬는 알림 꺼짐" : `쉬는 알림 ${limit}분`);
@@ -414,6 +465,7 @@ export function showReport(opts: { username: string; now?: number }): void {
     praiseBox,
     playRow,
     funRow,
+    worldRow,
     a11yRow,
     shareRow,
     guardianBox,
@@ -423,5 +475,7 @@ export function showReport(opts: { username: string; now?: number }): void {
     msg,
     el("div", { class: "ek-row" }, close),
   );
+  applyTheme(loadCounters(username).theme);
+  translateTree(root);
   document.body.appendChild(root);
 }

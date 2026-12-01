@@ -51,8 +51,19 @@ const playIndex = join(PLAY, "index.html");
 if (existsSync(playIndex)) {
   const html = readFileSync(playIndex, "utf8");
   if (!html.includes("manifest.webmanifest")) {
-    writeFileSync(playIndex, html.replace("</head>", '<link rel="manifest" href="./manifest.webmanifest">\n</head>'));
+    // 오프라인 캐시: 서비스 워커 등록 (주소에 ?nosw 가 있으면 등록하지 않고, 이미 있던 것은 지운다)
+    const register =
+      "<script>if('serviceWorker' in navigator){if(location.search.indexOf('nosw')>=0){navigator.serviceWorker.getRegistrations().then(function(r){r.forEach(function(x){x.unregister()})})}else{addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){})})}}</script>";
+    writeFileSync(
+      playIndex,
+      html.replace("</head>", `<link rel="manifest" href="./manifest.webmanifest">\n${register}\n</head>`),
+    );
   }
+  const buildId = (process.env.GITHUB_SHA ?? String(Date.now())).slice(0, 12);
+  writeFileSync(
+    join(PLAY, "sw.js"),
+    readFileSync(join("scripts", "pages", "sw.js"), "utf8").replaceAll("__BUILD_ID__", buildId),
+  );
 }
 writeFileSync(join(DIST, ".nojekyll"), "");
 console.log("소개 사이트(/)와 게임(/play/)으로 정리했습니다.");
