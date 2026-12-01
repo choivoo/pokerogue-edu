@@ -66,7 +66,10 @@ select public.edu_event_set_stopped(false);
 
 -- #region 선물: 한 번만
 select pg_temp.check('열리기 전(10분)에는 못 받는다', (select public.edu_event_claim(current_setting('t.stu'), 'official:' || extract(epoch from public.edu_event_first())::bigint, 'o1', timestamptz '2026-12-02 03:05+00') ->> 'error') = 'gift not open');
-select pg_temp.check('10분 뒤에 받는다', (select public.edu_event_claim(current_setting('t.stu'), 'official:' || extract(epoch from public.edu_event_first())::bigint, 'o1', timestamptz '2026-12-02 03:11+00') ->> 'amount') = '1000');
+select pg_temp.check('10분 뒤에 받는다', (select public.edu_event_claim(current_setting('t.stu'), 'official:' || extract(epoch from public.edu_event_first())::bigint, 'o1', timestamptz '2026-12-02 03:11+00') ->> 'amount')::int in (500, 1000, 1500, 2000, 3000));
+select pg_temp.check('룰렛 결과는 계정·선물마다 항상 같다', public.edu_event_gift_amount('r', (select id from public.edu_users limit 1), 'o1', 1) = public.edu_event_gift_amount('r', (select id from public.edu_users limit 1), 'o1', 1));
+select pg_temp.check('잭팟은 3000/5000/8000 중 하나', public.edu_event_gift_amount('r', (select id from public.edu_users limit 1), 'o6', 1) in (3000, 5000, 8000));
+select pg_temp.check('보물 상자(o5)는 25분에 열린다', (select open_sec from public.edu_event_gifts('official') where gift_id = 'o5') = 1500);
 select pg_temp.check('두 번째 요청은 중복으로 0', (select (public.edu_event_claim(current_setting('t.stu'), 'official:' || extract(epoch from public.edu_event_first())::bigint, 'o1', timestamptz '2026-12-02 03:22+00') ->> 'already') = 'true'));
 select pg_temp.check('동시에 100번 요청해도 기록은 1건', (select count(*) from generate_series(1, 100) g, lateral public.edu_event_claim(current_setting('t.stu'), 'official:' || extract(epoch from public.edu_event_first())::bigint, 'o1', timestamptz '2026-12-02 03:23+00')) = 100
    and (select count(*) from public.edu_event_claims) = 1);

@@ -222,3 +222,35 @@ describe("예고 · HUD", () => {
     removeHud();
   });
 });
+
+import { openEventAdmin } from "#app/edu/event/admin-ui";
+
+describe("운영 콘솔", () => {
+  it("버튼을 누르면 허용된 동작만 서버에 보낸다", async () => {
+    const call = vi.fn(async () => ({ ok: false, error: "x", data: { error: "forbidden" } }));
+    const box = openEventAdmin(call as never)!;
+    const btn = box.querySelector('button[data-action="schedule_test"]') as HTMLButtonElement;
+    btn.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(call).toHaveBeenCalledWith("schedule_test", 60);
+    expect(box.querySelector(".out")?.textContent).toContain("forbidden");
+    expect([...box.querySelectorAll("button[data-action]")].map(b => (b as HTMLElement).dataset.action)).toEqual([
+      "stop",
+      "resume",
+      "enable",
+      "disable",
+      "schedule_test",
+      "schedule_test",
+    ]);
+    box.remove();
+  });
+});
+
+describe("행운 배율", () => {
+  it("행운 배율은 보상 등급 가중치에 더해진다(1배면 0)", () => {
+    applyState(st({ buffs: { luck: 2 } }));
+    expect(eventBuff("luck") - 1).toBe(1);
+    resetEventClient();
+    expect(eventBuff("luck") - 1).toBe(0);
+  });
+});

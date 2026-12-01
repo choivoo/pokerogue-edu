@@ -40,6 +40,10 @@ if (isEnabled("presence")) {
   // 관리자가 동시 접속자를 볼 수 있게 1분마다 "접속 중" 신호 (로그인 전·서버 없음이면 아무것도 보내지 않는다)
   startPresence();
 }
+if (typeof location !== "undefined" && location.search.includes("eventadmin")) {
+  // 운영 콘솔: 운영 계정이 아니면 서버가 모든 동작을 거절한다
+  window.addEventListener("load", () => void import("#app/edu/event/admin-ui").then(m => m.openEventAdmin()));
+}
 if (isEnabled("adminAbuse")) {
   // 서버가 알려 주는 주간 이벤트(방송·혜택·선물). 서버에서 꺼져 있거나 로그인 전이면 아무 일도 하지 않는다
   startEventClient({
