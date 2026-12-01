@@ -1,6 +1,7 @@
 /** 추가 서버 기능(supabase/extras.sql) 호출: 계정 삭제 · 교사 권한 · 칭찬 문구. 서버가 없으면 모두 "서버 없음"으로 답한다. */
 import { SESSION_ID_COOKIE_NAME } from "#app/constants";
 import { BackendError, isBackendOnline, rpc } from "#app/edu/backend";
+import type { BankItem } from "#app/edu/bank/csv";
 import type { LearnerProfile } from "#app/edu/profile";
 import type { RankRow } from "#app/edu/ranking";
 import { getCookie } from "#utils/cookies";
@@ -98,6 +99,57 @@ export async function weeklyTotals(schoolCode: string): Promise<ApiResult<{ week
       p_school_code: schoolCode,
     });
     return { ok: true, data: res };
+  } catch (e) {
+    if (e instanceof BackendError) {
+      return { ok: false, error: "connection failed" };
+    }
+    throw e;
+  }
+}
+
+/** 교사: 우리 반 문제 은행을 통째로 바꾼다 (빈 목록이면 비운다) */
+export const bankPut = (p: LearnerProfile, items: readonly BankItem[]) =>
+  call<{ count: number }>("edu_bank_put", {
+    p_school_code: p.school?.code ?? "",
+    p_grade: p.grade,
+    p_class_name: p.className.trim(),
+    p_items: items,
+  });
+
+/** 학생: 우리 반 문제 은행을 받는다 */
+export const bankForMe = () => call<{ items: BankItem[] }>("edu_bank_for_me", {});
+
+/** 교사: 우리 반 공지 올리기 / 학생: 받기(최근 5개) */
+export const noticePost = (p: LearnerProfile, body: string) =>
+  call("edu_notice_post", {
+    p_school_code: p.school?.code ?? "",
+    p_grade: p.grade,
+    p_class_name: p.className.trim(),
+    p_body: body,
+  });
+export interface Notice {
+  body: string;
+  at: string;
+}
+export const noticesForMe = () => call<{ items: Notice[] }>("edu_notice_for_me", {});
+
+/** 월간 MVP: 반별 1등 학생(별명·번호) — 로그인 없이 읽는 공개 집계 */
+export interface MvpRow {
+  grade: number;
+  class_name: string;
+  points: number;
+  nickname: string | null;
+  student_no: number | null;
+}
+export async function monthMvp(schoolCode: string): Promise<ApiResult<{ month: string; rows: MvpRow[] }>> {
+  if (!isBackendOnline()) {
+    return NO_SERVER as ApiResult<{ month: string; rows: MvpRow[] }>;
+  }
+  try {
+    return {
+      ok: true,
+      data: await rpc<{ month: string; rows: MvpRow[] }>("edu_month_mvp", { p_school_code: schoolCode }),
+    };
   } catch (e) {
     if (e instanceof BackendError) {
       return { ok: false, error: "connection failed" };

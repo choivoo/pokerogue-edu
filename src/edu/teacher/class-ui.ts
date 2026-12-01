@@ -4,13 +4,16 @@
  * - 교사(서버에서 교사로 지정된 계정): 학생별 표 + CSV 저장 + 부적절한 별명 지우기
  */
 
+import { BANK_TEMPLATE, parseBank } from "#app/edu/bank/csv";
 import { describeClass, type LearnerProfile } from "#app/edu/profile";
 import { SUBJECTS } from "#app/edu/question";
 import { fetchRanking, type RankRow } from "#app/edu/ranking";
 import {
+  bankPut,
   classReport,
   clearNickname,
   isUuid,
+  noticePost,
   praiseError,
   sendPraise,
   teacherClasses,
@@ -36,6 +39,8 @@ export interface ClassViewDeps {
   teacherRows?: () => Promise<RankRow[] | null>;
   praise?: typeof sendPraise;
   clear?: typeof clearNickname;
+  put?: typeof bankPut;
+  post?: typeof noticePost;
   myUid?: string;
 }
 
@@ -59,6 +64,8 @@ export async function showClassView(opts: { profile: LearnerProfile } & ClassVie
   const getTeacherRows = opts.teacherRows ?? (() => defaultTeacherRows(profile));
   const praise = opts.praise ?? sendPraise;
   const clear = opts.clear ?? clearNickname;
+  const put = opts.put ?? bankPut;
+  const post = opts.post ?? noticePost;
   const me = opts.myUid ?? getUid();
 
   const root = el("div", { attrs: { id: CLASS_OVERLAY_ID, role: "dialog", "aria-modal": "true" } });
@@ -154,6 +161,85 @@ export async function showClassView(opts: { profile: LearnerProfile } & ClassVie
       }),
     );
     if (isTeacher) {
+      // 문제 은행: 양식 받기 · CSV 올리기(올리기 전에 검사) · 모두 지우기
+      const tplBtn = el("button", { class: "ghost", text: "문제 양식 받기", attrs: { type: "button" } });
+      tplBtn.addEventListener("click", () => {
+        const url = URL.createObjectURL(new Blob([`\uFEFF${BANK_TEMPLATE}`], { type: "text/csv" }));
+        const a = el("a", { attrs: { href: url, download: "question-bank-template.csv" } });
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      });
+      const file = el("input", { attrs: { type: "file", accept: ".csv,text/csv" } });
+      file.style.display = "none";
+      file.addEventListener("change", async () => {
+        const f = file.files?.[0];
+        if (!f) {
+          return;
+        }
+        const r = parseBank(await f.text());
+        if (r.errors.length > 0) {
+          say(
+            `올리지 않았어요. ${r.errors.slice(0, 3).join(" / ")}${r.errors.length > 3 ? ` 외 ${r.errors.length - 3}개` : ""}`,
+            false,
+          );
+          return;
+        }
+        const res = await put(profile, r.items);
+        say(
+          res.ok
+            ? `우리 반 문제 ${r.items.length}개를 올렸어요. 학생들은 「선생님 문제」에서 풀 수 있어요.`
+            : "올리지 못했어요. 교사 계정으로 로그인했는지 확인해 주세요.",
+          res.ok,
+        );
+      });
+      const upBtn = el("button", { class: "ghost", text: "문제 CSV 올리기", attrs: { type: "button" } });
+      upBtn.addEventListener("click", () => file.click());
+      const clearBankBtn = el("button", { class: "ghost", text: "문제 모두 지우기", attrs: { type: "button" } });
+      let armed = false;
+      clearBankBtn.addEventListener("click", async () => {
+        if (!armed) {
+          armed = true;
+          clearBankBtn.textContent = "정말 지울까요? 한 번 더 누르세요";
+          return;
+        }
+        armed = false;
+        clearBankBtn.textContent = "문제 모두 지우기";
+        const res = await put(profile, []);
+        say(res.ok ? "우리 반 문제를 모두 지웠어요." : "지우지 못했어요.", res.ok);
+      });
+      // 학급 공지 (120글자까지)
+      const noticeInput = el("input", {
+        attrs: { type: "text", maxlength: "120", placeholder: "학급 공지 (120글자까지)" },
+      });
+      const noticeBtn = el("button", { class: "ghost", text: "공지 올리기", attrs: { type: "button" } });
+      noticeBtn.addEventListener("click", async () => {
+        const body = noticeInput.value.trim();
+        if (!body) {
+          say("공지 내용을 적어 주세요.", false);
+          return;
+        }
+        const res = await post(profile, body);
+        if (res.ok) {
+          noticeInput.value = "";
+        }
+        say(
+          res.ok
+            ? "공지를 올렸어요. 우리 반 학생들의 리포트에 보여요."
+            : res.error === "too many today"
+              ? "오늘은 공지를 많이 올렸어요."
+              : "올리지 못했어요.",
+          res.ok,
+        );
+      });
+      const bankRow = el("div", { class: "ek-row grow" }, tplBtn, upBtn, clearBankBtn);
+      bankRow.style.marginTop = "calc(8 * var(--s))";
+      const noticeRow = el("div", { class: "ek-row grow" }, noticeInput, noticeBtn);
+      noticeRow.style.marginTop = "calc(8 * var(--s))";
+      card.insertBefore(bankRow, msg);
+      card.insertBefore(noticeRow, msg);
+      card.append(file);
       csvBtn.style.display = "";
       csvBtn.addEventListener("click", () => {
         const url = URL.createObjectURL(new Blob([`﻿${classCsv(sum)}`], { type: "text/csv" }));

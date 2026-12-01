@@ -41,4 +41,34 @@ describe("주간 반 대항전 화면", () => {
     await showContest({ profile, load: vi.fn().mockRejectedValue(new Error("x")) });
     expect(text()).toContain("불러오지 못했어요");
   });
+  it("이번 달 MVP 를 반별로 보여 주고 내 반을 표시한다", async () => {
+    const load = vi.fn().mockResolvedValue({
+      ok: true,
+      data: { week: "2026-W49", rows: [{ grade: 4, class_name: "1", points: 900, students: 3, average: 300 }] },
+    });
+    const loadMvp = vi.fn().mockResolvedValue({
+      ok: true,
+      data: {
+        month: "2026-12",
+        rows: [
+          { grade: 4, class_name: "1", points: 700, nickname: "별이", student_no: 3 },
+          { grade: 5, class_name: "2", points: 100, nickname: null, student_no: null },
+        ],
+      },
+    });
+    await showContest({ profile, load, loadMvp });
+    expect(text()).toContain("이번 달 MVP (2026-12)");
+    expect(text()).toContain("3번 별이");
+    expect(text()).toContain("700점");
+    expect(text()).toContain("?번");
+  });
+  it("MVP 를 못 불러와도 대항전 표는 그대로 보인다", async () => {
+    const load = vi.fn().mockResolvedValue({
+      ok: true,
+      data: { week: "w", rows: [{ grade: 4, class_name: "1", points: 1, students: 1, average: 1 }] },
+    });
+    await showContest({ profile, load, loadMvp: vi.fn().mockRejectedValue(new Error("x")) });
+    expect(text()).toContain("4학년 1반");
+    expect(text()).not.toContain("MVP");
+  });
 });

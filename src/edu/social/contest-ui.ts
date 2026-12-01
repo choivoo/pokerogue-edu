@@ -1,7 +1,7 @@
 /** 주간 반 대항전 화면 (#23): 우리 학교의 이번 주 반별 점수를 1인당 평균 순서로 보여 준다. */
 import type { LearnerProfile } from "#app/edu/profile";
 import { classLabel } from "#app/edu/profile";
-import { type WeeklyRow, weeklyTotals } from "#app/edu/server/extras-api";
+import { type MvpRow, monthMvp, type WeeklyRow, weeklyTotals } from "#app/edu/server/extras-api";
 import { goalProgress } from "#app/edu/social/social";
 import { baseCss, closeOverlay, el, isolateKeys } from "#app/edu/ui-kit";
 
@@ -20,10 +20,12 @@ const CSS = `${baseCss(CONTEST_OVERLAY_ID, "#f8a8c8", "#a05080")}
 export async function showContest(opts: {
   profile: LearnerProfile;
   load?: (schoolCode: string) => Promise<{ ok: boolean; error?: string; data?: { week: string; rows: WeeklyRow[] } }>;
+  loadMvp?: (schoolCode: string) => Promise<{ ok: boolean; data?: { month: string; rows: MvpRow[] } }>;
 }): Promise<void> {
   document.getElementById(CONTEST_OVERLAY_ID)?.remove();
   const { profile } = opts;
   const load = opts.load ?? weeklyTotals;
+  const loadMvp = opts.loadMvp ?? monthMvp;
   const root = el("div", { attrs: { id: CONTEST_OVERLAY_ID, role: "dialog", "aria-modal": "true" } });
   root.appendChild(el("style", { text: CSS }));
   const card = el("div", { class: "ek-card" });
@@ -83,4 +85,22 @@ export async function showContest(opts: {
     bar,
     el("div", { class: "ek-note", text: `주차 ${data.week}` }),
   );
+  // 이번 달 MVP (반별 1등)
+  const mvp = await loadMvp(profile.school.code).catch(() => ({ ok: false }) as const);
+  const mvpData = "data" in mvp ? mvp.data : undefined;
+  if (mvp.ok && mvpData && mvpData.rows.length > 0) {
+    body.append(
+      el("div", { class: "ek-h", text: `🌟 이번 달 MVP (${mvpData.month})` }),
+      ...mvpData.rows.map(r =>
+        el(
+          "div",
+          { class: `ct-row${r.grade === profile.grade && r.class_name === profile.className.trim() ? " me" : ""}` },
+          el("div", { text: "🌟" }),
+          el("div", { text: `${r.grade}학년 ${classLabel(r.class_name)}` }),
+          el("div", { text: `${r.student_no ?? "?"}번 ${r.nickname || ""}`.trim() }),
+          el("div", { text: `${r.points.toLocaleString()}점` }),
+        ),
+      ),
+    );
+  }
 }

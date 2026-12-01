@@ -2,10 +2,15 @@ import { SESSION_ID_COOKIE_NAME } from "#app/constants";
 import { backend } from "#app/edu/backend";
 import { DEFAULT_PROFILE } from "#app/edu/profile";
 import {
+  bankForMe,
+  bankPut,
   classReport,
   deleteAccount,
   isUuid,
+  monthMvp,
   myPraise,
+  noticePost,
+  noticesForMe,
   praiseError,
   sendPraise,
   teacherClasses,
@@ -89,5 +94,35 @@ describe("추가 서버 호출 (extras-api)", () => {
     expect(JSON.parse(init.body as string)).toEqual({ p_school_code: "S:1" });
     backend.url = () => "";
     expect(await weeklyTotals("S:1")).toMatchObject({ ok: false, error: "no server" });
+  });
+  it("문제 은행·공지·MVP 호출", async () => {
+    backend.fetch = reply({ ok: true, count: 1, items: [], month: "2026-12", rows: [] });
+    const p = { ...DEFAULT_PROFILE, grade: 4, className: " 1 ", school: { code: "S:1", name: "시험초", region: "x" } };
+    await bankPut(p, [{ prompt: "q", choices: null, answer: 1, hint: "", explanation: "" }]);
+    await bankForMe();
+    await noticePost(p, "안녕");
+    await noticesForMe();
+    const bodies = mine().map(c => [c[0].split("/").pop(), JSON.parse(c[1].body as string)]);
+    expect(bodies[0]).toEqual([
+      "edu_bank_put",
+      {
+        p_token: "tok123",
+        p_school_code: "S:1",
+        p_grade: 4,
+        p_class_name: "1",
+        p_items: [{ prompt: "q", choices: null, answer: 1, hint: "", explanation: "" }],
+      },
+    ]);
+    expect(bodies[1]).toEqual(["edu_bank_for_me", { p_token: "tok123" }]);
+    expect(bodies[2]).toEqual([
+      "edu_notice_post",
+      { p_token: "tok123", p_school_code: "S:1", p_grade: 4, p_class_name: "1", p_body: "안녕" },
+    ]);
+    expect(bodies[3]).toEqual(["edu_notice_for_me", { p_token: "tok123" }]);
+    const r = await monthMvp("S:1");
+    expect(r.ok).toBe(true);
+    expect(mine().at(-1)![0]).toContain("edu_month_mvp");
+    backend.url = () => "";
+    expect(await monthMvp("S:1")).toMatchObject({ ok: false, error: "no server" });
   });
 });

@@ -65,6 +65,28 @@ language sql
 immutable
 as $$ select to_char(p_at at time zone 'Asia/Seoul', 'IYYY-"W"IW') $$;
 
+-- 월별 증가분 (월간 MVP 용): 한국 시간 기준으로 점수가 오른 달에 쌓는다 (주가 달을 걸쳐도 정확하다)
+create table if not exists public.edu_monthly (
+  uid         text not null,
+  month       text not null,          -- 예: 2026-12
+  school_code text not null,
+  grade       int  not null,
+  class_name  text not null,
+  points      int  not null default 0 check (points >= 0),
+  primary key (uid, month)
+);
+create index if not exists edu_monthly_class_idx on public.edu_monthly (school_code, month, grade, class_name);
+alter table public.edu_monthly enable row level security;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on public.edu_monthly from anon;
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then
+    revoke all on public.edu_monthly from authenticated;
+  end if;
+end $$;
+
 create or replace function public.edu_scores_weekly_trg()
 returns trigger
 language plpgsql
@@ -79,6 +101,11 @@ begin
     values (new.uid, public.edu_weekly_key(), new.school_code, new.grade, new.class_name, v_delta)
     on conflict (uid, week) do update
       set points = public.edu_weekly.points + v_delta,
+          school_code = excluded.school_code, grade = excluded.grade, class_name = excluded.class_name;
+    insert into public.edu_monthly (uid, month, school_code, grade, class_name, points)
+    values (new.uid, to_char(now() at time zone 'Asia/Seoul', 'YYYY-MM'), new.school_code, new.grade, new.class_name, v_delta)
+    on conflict (uid, month) do update
+      set points = public.edu_monthly.points + v_delta,
           school_code = excluded.school_code, grade = excluded.grade, class_name = excluded.class_name;
   end if;
   return new;
@@ -125,6 +152,7 @@ begin
     return json_build_object('ok', false, 'error', 'password doesn''t match');
   end if;
   delete from public.edu_weekly where uid = v_id::text;
+  delete from public.edu_monthly where uid = v_id::text;
   delete from public.scores where uid = v_id::text;
   delete from public.edu_users where id = v_id;  -- 세션 · 세이브 · 교사 · 칭찬 · 협동 기록은 함께 지워진다(cascade)
   return json_build_object('ok', true);
@@ -263,6 +291,211 @@ begin
 end $$;
 -- #endregion
 
+-- #region 선생님 문제 은행 (#12): 교사가 반별 문제를 올리고, 같은 반 학생이 받아 푼다
+create table if not exists public.edu_questions (
+  id          bigint generated always as identity primary key,
+  teacher_id  uuid not null references public.edu_users (id) on delete cascade,
+  school_code text not null,
+  grade       int  not null check (grade between 1 and 6),
+  class_name  text not null check (char_length(class_name) between 1 and 8),
+  prompt      text not null check (char_length(prompt) between 1 and 200),
+  choices     jsonb,                                  -- 선택형이면 문자열 2~4개, 숫자 입력형이면 null
+  answer      int  not null,                          -- 선택형: 정답 번호(0부터), 숫자형: 정답 숫자
+  hint        text not null default '' check (char_length(hint) <= 200),
+  explanation text not null default '' check (char_length(explanation) <= 200),
+  created_at  timestamptz not null default now()
+);
+create index if not exists edu_questions_class_idx on public.edu_questions (school_code, grade, class_name);
+alter table public.edu_questions enable row level security;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on public.edu_questions from anon;
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then
+    revoke all on public.edu_questions from authenticated;
+  end if;
+end $$;
+
+-- 교사가 자기 반의 문제 은행을 통째로 바꾼다(빈 목록이면 비운다). 한 반에 최대 200문제.
+create or replace function public.edu_bank_put(p_token text, p_school_code text, p_grade int, p_class_name text, p_items jsonb)
+returns json
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_id uuid := public.edu_user_from_token(p_token);
+  it   jsonb;
+  n    int := 0;
+begin
+  if v_id is null then
+    return json_build_object('ok', false, 'error', 'session not found');
+  end if;
+  if not exists (select 1 from public.edu_teachers
+                  where user_id = v_id and school_code = p_school_code and grade = p_grade and class_name = p_class_name) then
+    return json_build_object('ok', false, 'error', 'not a teacher of this class');
+  end if;
+  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) > 200 then
+    return json_build_object('ok', false, 'error', 'invalid items');
+  end if;
+  -- 먼저 전부 검사한다 (하나라도 틀리면 아무것도 바꾸지 않는다)
+  for it in select * from jsonb_array_elements(p_items) loop
+    if jsonb_typeof(it) <> 'object'
+       or coalesce(char_length(it ->> 'prompt'), 0) not between 1 and 200
+       or coalesce(char_length(it ->> 'hint'), 0) > 200
+       or coalesce(char_length(it ->> 'explanation'), 0) > 200
+       or (it ->> 'answer') !~ '^[0-9]{1,6}$' then
+      return json_build_object('ok', false, 'error', 'invalid item', 'index', n);
+    end if;
+    if it -> 'choices' is not null and jsonb_typeof(it -> 'choices') <> 'null' then
+      if jsonb_typeof(it -> 'choices') <> 'array'
+         or jsonb_array_length(it -> 'choices') not between 2 and 4
+         or (select bool_or(jsonb_typeof(c) <> 'string' or char_length(c #>> '{}') not between 1 and 40) from jsonb_array_elements(it -> 'choices') c)
+         or (it ->> 'answer')::int >= jsonb_array_length(it -> 'choices') then
+        return json_build_object('ok', false, 'error', 'invalid item', 'index', n);
+      end if;
+    end if;
+    n := n + 1;
+  end loop;
+  delete from public.edu_questions where teacher_id = v_id and school_code = p_school_code and grade = p_grade and class_name = p_class_name;
+  insert into public.edu_questions (teacher_id, school_code, grade, class_name, prompt, choices, answer, hint, explanation)
+  select v_id, p_school_code, p_grade, p_class_name, x ->> 'prompt',
+         case when jsonb_typeof(x -> 'choices') = 'array' then x -> 'choices' else null end,
+         (x ->> 'answer')::int, coalesce(x ->> 'hint', ''), coalesce(x ->> 'explanation', '')
+    from jsonb_array_elements(p_items) x;
+  return json_build_object('ok', true, 'count', n);
+end $$;
+
+-- 학생(교사 포함)이 자기 반의 문제 은행을 받는다. 반은 계정에 저장된 학습 설정(학교·학년·반)으로 정한다.
+create or replace function public.edu_bank_for_me(p_token text)
+returns json
+language plpgsql
+stable
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_id uuid := public.edu_user_from_token(p_token);
+  v_p  jsonb;
+begin
+  if v_id is null then
+    return json_build_object('ok', false, 'error', 'session not found');
+  end if;
+  select profile into v_p from public.edu_users where id = v_id;
+  if v_p is null or (v_p ->> 'grade') !~ '^[1-6]$' then
+    return json_build_object('ok', true, 'items', '[]'::json);
+  end if;
+  return json_build_object('ok', true, 'items', coalesce((
+    select json_agg(json_build_object('prompt', q.prompt, 'choices', q.choices, 'answer', q.answer, 'hint', q.hint, 'explanation', q.explanation) order by q.id)
+      from public.edu_questions q
+     where q.school_code = v_p #>> '{school,code}' and q.grade = (v_p ->> 'grade')::int and q.class_name = btrim(coalesce(v_p ->> 'className', ''))), '[]'::json));
+end $$;
+-- #endregion
+
+-- #region 학급 공지 (#30): 교사가 반에 짧은 공지를 올리고, 같은 반 학생이 본다 (최근 5개)
+create table if not exists public.edu_notices (
+  id          bigint generated always as identity primary key,
+  teacher_id  uuid not null references public.edu_users (id) on delete cascade,
+  school_code text not null,
+  grade       int  not null check (grade between 1 and 6),
+  class_name  text not null check (char_length(class_name) between 1 and 8),
+  body        text not null check (char_length(body) between 1 and 120),
+  created_at  timestamptz not null default now()
+);
+create index if not exists edu_notices_class_idx on public.edu_notices (school_code, grade, class_name, created_at desc);
+alter table public.edu_notices enable row level security;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on public.edu_notices from anon;
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then
+    revoke all on public.edu_notices from authenticated;
+  end if;
+end $$;
+
+create or replace function public.edu_notice_post(p_token text, p_school_code text, p_grade int, p_class_name text, p_body text)
+returns json
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_id uuid := public.edu_user_from_token(p_token);
+  v_body text := btrim(coalesce(p_body, ''));
+begin
+  if v_id is null then
+    return json_build_object('ok', false, 'error', 'session not found');
+  end if;
+  if not exists (select 1 from public.edu_teachers
+                  where user_id = v_id and school_code = p_school_code and grade = p_grade and class_name = p_class_name) then
+    return json_build_object('ok', false, 'error', 'not a teacher of this class');
+  end if;
+  if char_length(v_body) not between 1 and 120 then
+    return json_build_object('ok', false, 'error', 'invalid body');
+  end if;
+  -- 한 교사가 한 반에 하루 20개까지
+  if (select count(*) from public.edu_notices where teacher_id = v_id and school_code = p_school_code and grade = p_grade
+        and class_name = p_class_name and created_at > now() - interval '1 day') >= 20 then
+    return json_build_object('ok', false, 'error', 'too many today');
+  end if;
+  insert into public.edu_notices (teacher_id, school_code, grade, class_name, body) values (v_id, p_school_code, p_grade, p_class_name, v_body);
+  -- 오래된 공지는 반마다 최근 50개만 남긴다
+  delete from public.edu_notices where id in (
+    select id from public.edu_notices where school_code = p_school_code and grade = p_grade and class_name = p_class_name
+     order by created_at desc, id desc offset 50);
+  return json_build_object('ok', true);
+end $$;
+
+create or replace function public.edu_notice_for_me(p_token text)
+returns json
+language plpgsql
+stable
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_id uuid := public.edu_user_from_token(p_token);
+  v_p  jsonb;
+begin
+  if v_id is null then
+    return json_build_object('ok', false, 'error', 'session not found');
+  end if;
+  select profile into v_p from public.edu_users where id = v_id;
+  if v_p is null or (v_p ->> 'grade') !~ '^[1-6]$' then
+    return json_build_object('ok', true, 'items', '[]'::json);
+  end if;
+  return json_build_object('ok', true, 'items', coalesce((
+    select json_agg(x order by x.at desc) from (
+      select n.body, n.created_at as at from public.edu_notices n
+       where n.school_code = v_p #>> '{school,code}' and n.grade = (v_p ->> 'grade')::int and n.class_name = btrim(coalesce(v_p ->> 'className', ''))
+       order by n.created_at desc, n.id desc limit 5) x), '[]'::json));
+end $$;
+-- #endregion
+
+-- #region 월간 MVP (#135): 이번 달(한국 시간) 우리 학교 반별 1등 학생 — 주간 증가분을 월별로 합친다
+create or replace function public.edu_month_mvp(p_school_code text, p_month text default null)
+returns json
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  with m as (select coalesce(p_month, to_char(now() at time zone 'Asia/Seoul', 'YYYY-MM')) as month),
+  ranked as (
+    select mo.*, row_number() over (partition by mo.grade, mo.class_name order by mo.points desc, mo.uid) as rn
+      from public.edu_monthly mo, m
+     where mo.school_code = p_school_code and mo.month = m.month and mo.points > 0
+  )
+  select json_build_object('month', (select month from m), 'rows', coalesce(json_agg(json_build_object(
+           'grade', r.grade, 'class_name', r.class_name, 'points', r.points,
+           'nickname', (select s.nickname from public.scores s where s.uid = r.uid limit 1),
+           'student_no', (select s.student_no from public.scores s where s.uid = r.uid limit 1)) order by r.grade, r.class_name), '[]'::json))
+    from ranked r where r.rn = 1
+$$;
+-- #endregion
+
 -- #region 실행 권한
 do $$
 declare
@@ -270,7 +503,7 @@ declare
 begin
   foreach fn in array array[
     'edu_delete_account(text,text)', 'edu_teacher_classes(text)', 'edu_class_report(text,text,int,text)',
-    'edu_teacher_clear_nickname(text,text)', 'edu_send_praise(text,text,int)', 'edu_my_praise(text)', 'edu_weekly_class_totals(text,text)'
+    'edu_teacher_clear_nickname(text,text)', 'edu_send_praise(text,text,int)', 'edu_my_praise(text)', 'edu_weekly_class_totals(text,text)', 'edu_bank_put(text,text,int,text,jsonb)', 'edu_bank_for_me(text)', 'edu_notice_post(text,text,int,text,text)', 'edu_notice_for_me(text)', 'edu_month_mvp(text,text)'
   ] loop
     execute format('revoke execute on function public.%s from public', fn);
     if exists (select 1 from pg_roles where rolname = 'anon') then
