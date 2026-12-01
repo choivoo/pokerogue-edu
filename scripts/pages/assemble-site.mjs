@@ -2,7 +2,7 @@
 //   dist/            ← 공식 소개 사이트 (site/)
 //   dist/play/       ← 포케로그 국영수 게임 (회원가입·로그인 화면부터 시작)
 // 게임 주소가 바뀌어도 계정·세이브는 같은 브라우저 저장소(같은 도메인)를 쓰므로 그대로 이어진다.
-import { cpSync, existsSync, mkdirSync, readdirSync, renameSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const DIST = "dist";
@@ -29,5 +29,11 @@ for (const entry of readdirSync(DIST)) {
 cpSync("site", DIST, { recursive: true });
 mkdirSync(join(DIST, "media"), { recursive: true });
 cpSync(join("docs", "images"), join(DIST, "media"), { recursive: true });
+// 소식 불러오기 스크립트(news.js)를 소개 사이트 끝에 붙인다
+const indexPath = join(DIST, "index.html");
+const indexHtml = readFileSync(indexPath, "utf8");
+if (!indexHtml.includes("./news.js")) {
+  writeFileSync(indexPath, indexHtml.replace("</body>", '<script src="./news.js"></script>\n</body>'));
+}
 writeFileSync(join(DIST, ".nojekyll"), "");
 console.log("소개 사이트(/)와 게임(/play/)으로 정리했습니다.");

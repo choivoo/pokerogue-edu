@@ -1,0 +1,23 @@
+{
+  "news": [
+    {
+      "tag": "업데이트",
+      "title": "1.0.1 CO-OP UPDATE",
+      "text": "방 코드로 친구와 2인 협동 배틀. 문제를 둘 다 풀면 보상 ×2.0!",
+      "img": "./media/battle.png"
+    },
+    {
+      "tag": "개선",
+      "title": "단원 1~6 선택",
+      "text": "\"N단원 (대표 이름)\"으로 한눈에 고르고 집중 학습해요.",
+      "img": "./media/setup.png"
+    },
+    {
+      "tag": "공지",
+      "title": "SeonPig Games Launcher",
+      "text": "PC에 설치해 프로그램처럼 실행. 업데이트 소식도 한곳에서.",
+      "img": "./media/ranking.png"
+    }
+  ],
+  "events": []
+}
