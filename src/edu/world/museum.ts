@@ -6,13 +6,15 @@ import { loadBest } from "#app/edu/minigame/gugu";
 import { loadBestMoves } from "#app/edu/minigame/memory";
 import { SUBJECTS } from "#app/edu/question";
 import { loadStats } from "#app/edu/stats";
+import { evaluateSecrets } from "#app/edu/tools/misc";
+import { seasonState } from "#app/edu/tools/rewards";
 import { baseCss, closeOverlay, el, isolateKeys } from "#app/edu/ui-kit";
 import { AVATARS, THEMES } from "#app/edu/world/cosmetics";
 import { loadCounters } from "#app/edu/world/counters";
 import { ZONES, zonesReached } from "#app/edu/world/zones";
 
 export interface MuseumEntry {
-  section: "칭호" | "지역" | "보스" | "꾸미기" | "기록";
+  section: "칭호" | "지역" | "보스" | "꾸미기" | "기록" | "비밀" | "시즌";
   name: string;
   have: boolean;
   note: string;
@@ -99,6 +101,19 @@ export function buildMuseum(username: string): MuseumEntry[] {
     have: bestFloor > 0,
     note: bestFloor > 0 ? `${bestFloor}층` : "아직 기록이 없어요",
   });
+  // 비밀 업적: 얻기 전에는 이름과 조건을 숨긴다
+  for (const { secret, have } of evaluateSecrets(attempts, counters)) {
+    out.push({
+      section: "비밀",
+      name: have ? secret.name : "❓ ???",
+      have,
+      note: have ? "찾았어요!" : "비밀 업적이에요. 조건은 알려 주지 않아요.",
+    });
+  }
+  // 시즌 배지: 한 달 시즌을 10단계까지 모두 받으면 얻는다
+  for (const month of seasonState(username, attempts).badges) {
+    out.push({ section: "시즌", name: `🏅 ${month} 시즌 완주`, have: true, note: "10단계를 모두 받았어요" });
+  }
   return out;
 }
 
@@ -124,7 +139,7 @@ export function showMuseum(opts: { username: string }): Promise<void> {
       el("div", { class: "ek-title", text: "🏛️ 박물관" }),
       el("div", { class: "ek-sub", text: `모은 것 ${have} / ${entries.length}` }),
     );
-    for (const section of ["칭호", "지역", "보스", "꾸미기", "기록"] as const) {
+    for (const section of ["칭호", "지역", "보스", "꾸미기", "기록", "비밀", "시즌"] as const) {
       const list = entries.filter(e => e.section === section);
       if (list.length === 0) {
         continue;

@@ -3,6 +3,7 @@ import { DIFFICULTY_RULES } from "#app/edu/difficulty";
 import { makePracticeQuestion, PRACTICE_SETS, type TypeMultiplier } from "#app/edu/extra/practice-bank";
 import { rewardSolve } from "#app/edu/game/wallet";
 import type { Question } from "#app/edu/question";
+import { claimStreakBonus } from "#app/edu/tools/rewards";
 import { updateCounters } from "#app/edu/world/counters";
 import { type MathGateOptions, type MathGateResult, showMathGate } from "#app/math/math-gate-ui";
 
@@ -56,6 +57,7 @@ export async function runPractice(opts: {
     correct += r.perfect ? 1 : 0;
     rewardSolve(opts.username, r.perfect, q.level, streak, Date.now() - started);
   }
+  claimStreakBonus(opts.username);
   updateCounters(opts.username, c => ({ ...c, practiceDone: c.practiceDone + 1 }));
   return { total: qs.length, correct };
 }

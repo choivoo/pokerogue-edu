@@ -2,6 +2,7 @@
 
 import type { KindStat } from "#app/edu/learn/analysis";
 import type { Attempt } from "#app/edu/learn/history";
+import type { HeatCell, HourStat } from "#app/edu/tools/analytics";
 
 const NS = "http://www.w3.org/2000/svg";
 
@@ -114,6 +115,64 @@ export function kindChart(stats: readonly KindStat[], limit = 6): SVGSVGElement 
         `${Math.round(r.perfectRate * 100)}% (${r.tries})`,
       ),
     );
+  });
+  return s;
+}
+
+/** 학습 히트맵 (#151): 주(세로 줄) × 요일(가로 줄)로 하루 푼 문제 수를 색의 진하기로 보여 준다 */
+export function heatmapChart(data: readonly (readonly HeatCell[])[]): SVGSVGElement {
+  const cell = 18;
+  const gap = 4;
+  const s = svg(data.length * (cell + gap) + 30, 7 * (cell + gap) + 10, "학습 히트맵");
+  const shade = ["#303858", "#3c6a48", "#48985c", "#58c070", "#88f0a0"];
+  data.forEach((col, w) => {
+    col.forEach((c, d) => {
+      const r = node("rect", {
+        x: 28 + w * (cell + gap),
+        y: 4 + d * (cell + gap),
+        width: cell,
+        height: cell,
+        rx: 3,
+        fill: shade[c.level],
+      });
+      r.appendChild(node("title", {}, `${c.day}: ${c.count}문제`));
+      s.append(r);
+    });
+  });
+  ["월", "화", "수", "목", "금", "토", "일"].forEach((t, i) =>
+    s.append(node("text", { x: 2, y: 4 + i * (cell + gap) + 14, "font-size": 11, fill: "#b8c8f8" }, t)),
+  );
+  return s;
+}
+
+/** 시간대별 풀이 수 막대 (정답률이 높은 시간대는 초록) */
+export function hourChart(stats: readonly HourStat[]): SVGSVGElement {
+  const W = 560;
+  const H = 120;
+  const max = Math.max(1, ...stats.map(h => h.tries));
+  const s = svg(W, H, "시간대별 풀이 그래프");
+  const bw = (W - 20) / 24;
+  stats.forEach(h => {
+    const ht = (h.tries / max) * 80;
+    s.append(
+      node("rect", {
+        x: 10 + h.hour * bw + 2,
+        y: 90 - ht,
+        width: bw - 4,
+        height: ht,
+        fill: h.tries >= 5 && h.perfectRate >= 0.8 ? "#58d068" : "#6878a8",
+        rx: 2,
+      }),
+    );
+    if (h.hour % 3 === 0) {
+      s.append(
+        node(
+          "text",
+          { x: 10 + h.hour * bw + bw / 2, y: 108, "text-anchor": "middle", "font-size": 11, fill: "#b8c8f8" },
+          `${h.hour}시`,
+        ),
+      );
+    }
   });
   return s;
 }

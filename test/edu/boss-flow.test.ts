@@ -62,9 +62,9 @@ describe("보스 층: 게임 진행 연결", () => {
     const show = await play(true);
     expect(show).toHaveBeenCalledTimes(1 + 3);
     expect(loadCounters(currentUsername()).bossesCleared).toEqual([1]);
-    // 보스 보상 20 + 관문 보상(수준 2, 한 번에 맞힘 = 4, 빨리 맞히면 +3)
-    expect(loadWallet(currentUsername()).points).toBeGreaterThanOrEqual(24);
-    expect(loadWallet(currentUsername()).points).toBeLessThanOrEqual(27);
+    // 보스 보상 20 + 관문 보상(수준 2, 한 번에 맞힘 = 4, 빨리 맞히면 +3) + 오늘 첫 풀이의 연속 학습 보너스 10
+    expect(loadWallet(currentUsername()).points).toBeGreaterThanOrEqual(34);
+    expect(loadWallet(currentUsername()).points).toBeLessThanOrEqual(37);
     expect(document.getElementById("edu-boss-result")!.textContent).toContain("물리쳤어요");
   });
   it("보스에게 져도 게임은 다음 단계로 계속 진행된다(기록만 없음)", async () => {

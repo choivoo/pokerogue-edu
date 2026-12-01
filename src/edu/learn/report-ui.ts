@@ -30,6 +30,7 @@ import { showContest } from "#app/edu/social/contest-ui";
 import { SAFE_PHRASES } from "#app/edu/social/social";
 import { loadStats, saveStats } from "#app/edu/stats";
 import { showClassView } from "#app/edu/teacher/class-ui";
+import { showTools } from "#app/edu/tools/tools-ui";
 import { baseCss, closeOverlay, el, isolateKeys } from "#app/edu/ui-kit";
 import { applyTheme } from "#app/edu/world/cosmetics";
 import { loadCounters } from "#app/edu/world/counters";
@@ -372,6 +373,7 @@ export function showReport(opts: { username: string; now?: number }): void {
   const worldRow = el(
     "div",
     { class: "ek-row grow" },
+    extraBtn("🧰 학습 도구", () => showTools({ username })),
     extraBtn("📚 도서관", () => showLibrary({ username })),
     extraBtn("🏛️ 박물관", () => showMuseum({ username })),
     extraBtn("🎵 음악 감상실", () => showMusic({ username })),

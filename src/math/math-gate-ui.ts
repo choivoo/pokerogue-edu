@@ -34,6 +34,8 @@ export interface MathGateOptions {
   rule?: DifficultyRule;
   /** 정답을 맞혔을 때 받는 점수 (화면에 "+N점"으로 보여 준다) */
   scoreFor?: (info: { level: number; perfect: boolean }) => number;
+  /** 오답이나 시간 초과가 나올 때마다 그 문제를 알려 준다 (오답 노트용) */
+  onMiss?: (q: Question) => void;
   /** 효과음 재생 */
   playSound?: (key: "select" | "error" | "correct" | "open") => void;
   /** 테스트용 난수 */
@@ -435,6 +437,11 @@ export function showMathGate(opts: MathGateOptions): Promise<MathGateResult> {
     const miss = (reason: "wrong" | "timeout", choiceKey?: string) => {
       misses++;
       totalMisses++;
+      try {
+        opts.onMiss?.(problem);
+      } catch {
+        // 오답 기록이 실패해도 관문은 계속된다
+      }
       if (reason === "timeout") {
         timeouts++;
       }

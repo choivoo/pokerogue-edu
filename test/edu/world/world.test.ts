@@ -245,7 +245,7 @@ describe("박물관", () => {
     expect(by("물방울 마녀").have).toBe(false);
     expect(by("오늘의 도전 완료").note).toBe("2번");
     expect(by("가장 높이 오른 층").note).toBe("30층");
-    expect(new Set(e.map(x => x.section))).toEqual(new Set(["칭호", "지역", "보스", "꾸미기", "기록"]));
+    expect(new Set(e.map(x => x.section))).toEqual(new Set(["칭호", "지역", "보스", "꾸미기", "기록", "비밀"]));
   });
   it("기록이 하나도 없어도 열리고 모은 개수를 보여 준다", async () => {
     const done = showMuseum({ username: "nobody" });

@@ -2,12 +2,14 @@ import "#app/polyfills"; // All polyfills MUST be loaded first for side effects
 import "#init/init-manifest"; // initializes the manifest, must be done *before* i18n is initialized due to being used for caching
 import "#app/i18n"; // Initializes i18n on import
 
+import { loggedInUser } from "#app/account";
 import { applyA11y, loadA11y } from "#app/edu/care/a11y-store";
 import { startRestTimer } from "#app/edu/care/rest-timer";
 import { maybeShowDiagnostics } from "#app/edu/diagnose";
 import { installErrorCollector } from "#app/edu/infra/errors";
 import { isEnabled } from "#app/edu/infra/flags";
 import { runMigrations } from "#app/edu/infra/migrate";
+import { installSharedPc } from "#app/edu/tools/misc";
 import { enableTouchControlsOnQuadrupleTap, isMobile, preventDoubleTapZoom } from "#app/touch-controls";
 import { isBeta, isDev } from "#constants/app-constants";
 import { version } from "#package.json";
@@ -29,6 +31,7 @@ try {
   // 저장소를 못 쓰면 기본 모양
 }
 startRestTimer();
+installSharedPc(() => loggedInUser?.username);
 if (isEnabled("errorCollector")) {
   installErrorCollector();
 }
