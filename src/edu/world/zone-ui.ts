@@ -15,7 +15,7 @@ export function showZoneBanner(floor: number): boolean {
   const title = document.createElement("b");
   title.textContent = `${z.emoji} ${z.no}번 지역 — ${z.name}`;
   const text = document.createElement("div");
-  text.textContent = `${floor}층부터 시작! ${z.tip} ${z.no * 25}층에서 ${z.boss.emoji} ${z.boss.name}가 기다려요.`;
+  text.textContent = `${floor}층부터 시작! ${z.tip} ${z.no * 25}층에서 ${z.boss.emoji} ${z.boss.name}가 기다려요. 보스 퀴즈에는 수수께끼와 「${z.theme.name}」 문제가 나와요.`;
   box.append(title, text);
   box.style.cssText =
     "position:fixed;left:50%;top:3vh;transform:translateX(-50%);z-index:2147483055;max-width:min(92vw,640px);padding:12px 18px;border-radius:12px;"

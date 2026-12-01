@@ -1,5 +1,6 @@
 /** 꾸미기 가게: 학습 포인트로 테마 색과 아바타를 사고, 고른다. */
 import { loadWallet } from "#app/edu/game/wallet";
+import { translateTree } from "#app/edu/i18n/lang";
 import { baseCss, closeOverlay, el, isolateKeys } from "#app/edu/ui-kit";
 import {
   AVATARS,
@@ -106,6 +107,7 @@ export function showDressUp(opts: { username: string }): Promise<void> {
       msg,
       el("div", { class: "ek-row" }, close),
     );
+    translateTree(root);
     document.body.appendChild(root);
     draw();
   });

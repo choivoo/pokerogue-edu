@@ -30,6 +30,8 @@ export interface Question {
   explanation: string;
   /** 듣기 문제: 이 글을 소리로 들려주고(자동 재생), 화면에는 숨긴다 */
   speak?: string | undefined;
+  /** 그림 문제: 문제 아래에 그림을 그린다 */
+  figure?: import("#app/edu/extra/figure").Figure | undefined;
 }
 
 export interface QuestionBase {

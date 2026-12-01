@@ -10,6 +10,7 @@ import { recordAttempt } from "#app/edu/learn/history";
 import type { LearnerProfile } from "#app/edu/profile";
 import type { Question } from "#app/edu/question";
 import { pickQuestion } from "#app/edu/select";
+import { claimStreakBonus } from "#app/edu/tools/rewards";
 import { updateCounters } from "#app/edu/world/counters";
 import { type MathGateOptions, type MathGateResult, showMathGate } from "#app/math/math-gate-ui";
 
@@ -129,6 +130,7 @@ export async function runDaily(opts: {
       });
     }
   }
+  claimStreakBonus(username, now);
   saveDaily(username, { date: todayKey(now), total: set.length, correct });
   updateCounters(username, c => ({ ...c, dailyDone: c.dailyDone + 1 }));
   return { status: "done", total: set.length, correct };

@@ -4,8 +4,9 @@
  */
 
 import { loadA11y } from "#app/edu/care/a11y-store";
-import { canSpeak, speak } from "#app/edu/care/speech";
+import { canSpeak, speak, speechLang } from "#app/edu/care/speech";
 import type { DifficultyRule } from "#app/edu/difficulty";
+import { drawFigure } from "#app/edu/extra/figure";
 import { checkQuestionAnswer, type Question } from "#app/edu/question";
 import { ratioToQuestion } from "#app/edu/select";
 import { releaseGameKeys } from "#app/edu/ui-kit";
@@ -33,6 +34,8 @@ export interface MathGateOptions {
   rule?: DifficultyRule;
   /** 정답을 맞혔을 때 받는 점수 (화면에 "+N점"으로 보여 준다) */
   scoreFor?: (info: { level: number; perfect: boolean }) => number;
+  /** 오답이나 시간 초과가 나올 때마다 그 문제를 알려 준다 (오답 노트용) */
+  onMiss?: (q: Question) => void;
   /** 효과음 재생 */
   playSound?: (key: "select" | "error" | "correct" | "open") => void;
   /** 테스트용 난수 */
@@ -54,7 +57,7 @@ export interface MathGateResult {
 }
 
 const CSS = `
-#${OVERLAY_ID}{--s:min(1px,0.112vh,0.15vw);--f:1;position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;
+#${OVERLAY_ID}{--s:min(1px,0.112vh,0.15vw);--f:var(--edu-font,1);position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;
   background:radial-gradient(ellipse at center,rgba(24,28,56,.72),rgba(6,6,16,.9));
   font-family:emerald,pkmnems,"Noto Sans KR","Malgun Gothic",sans-serif;color:#f8f8f8;line-height:1;
   -webkit-user-select:none;user-select:none;touch-action:manipulation;animation:mg-fade .25s ease-out}
@@ -76,6 +79,8 @@ const CSS = `
 #${OVERLAY_ID} .mg-tag.streak{background:#b04818}
 #${OVERLAY_ID} .mg-tag.cat{background:#2a7a58}
 #${OVERLAY_ID} .mg-speak{font-size:calc(34 * var(--s) * var(--f));min-height:calc(54 * var(--s));padding:0 calc(10 * var(--s));border:0;border-radius:calc(8 * var(--s));background:#4858a0;color:#fff;cursor:pointer;vertical-align:middle}
+#${OVERLAY_ID} .mg-figure{margin-top:calc(8 * var(--s));background:#fff;border-radius:calc(8 * var(--s));padding:calc(6 * var(--s));text-align:center}
+#${OVERLAY_ID} .mg-figure svg{width:min(100%,calc(520 * var(--s)));height:auto}
 #${OVERLAY_ID} .mg-q.long{font-size:calc(34 * var(--s) * var(--f))}
 #${OVERLAY_ID} .mg-q{white-space:pre-line;font-size:calc(42 * var(--s) * var(--f));line-height:1.15;color:#303030;background:#f8f8f8;
   border:calc(5 * var(--s)) solid #d8a848;border-radius:calc(10 * var(--s));padding:calc(12 * var(--s));margin:calc(8 * var(--s)) 0 calc(10 * var(--s));
@@ -93,7 +98,7 @@ const CSS = `
 #${OVERLAY_ID} .mg-msg.good{color:#c0ffc8;background:#286830}
 #${OVERLAY_ID} .mg-msg.hint{color:#fff0b0;background:#685818}
 #${OVERLAY_ID} .mg-pad{display:grid;grid-template-columns:repeat(6,1fr);gap:calc(8 * var(--s))}
-#${OVERLAY_ID} button{font-family:inherit;font-size:calc(44 * var(--s) * var(--f));height:calc(66 * var(--s) * var(--f));border:0;border-radius:calc(10 * var(--s));
+#${OVERLAY_ID} button{font-family:inherit;font-size:calc(44 * var(--s) * var(--f));height:calc(66 * var(--s) * var(--f) * var(--edu-touch,1));border:0;border-radius:calc(10 * var(--s));
   cursor:pointer;color:#f8f8f8;background:#4858a0;box-shadow:inset 0 calc(-6 * var(--s)) 0 #283070;
   text-shadow:calc(2 * var(--s)) calc(2 * var(--s)) 0 #20284880;transition:transform .05s}
 #${OVERLAY_ID} button:hover{filter:brightness(1.15)}
@@ -122,14 +127,19 @@ const CSS = `
 #${OVERLAY_ID} .mg-timer span{position:absolute;inset:0;display:grid;place-items:center;font-size:calc(18 * var(--s) * var(--f));color:#fff;text-shadow:0 0 calc(4 * var(--s)) #000}
 #${OVERLAY_ID} .mg-choices{display:grid;grid-template-columns:1fr;gap:calc(8 * var(--s))}
 #${OVERLAY_ID} .mg-choices.two{grid-template-columns:1fr 1fr}
-#${OVERLAY_ID} .mg-choice{display:flex;align-items:center;gap:calc(10 * var(--s));text-align:left;padding:0 calc(14 * var(--s));height:auto;min-height:calc(66 * var(--s));font-size:calc(36 * var(--s) * var(--f));line-height:1.1;word-break:keep-all}
+#${OVERLAY_ID} .mg-choice{display:flex;align-items:center;gap:calc(10 * var(--s));text-align:left;padding:0 calc(14 * var(--s));height:auto;min-height:calc(66 * var(--s) * var(--edu-touch,1));font-size:calc(36 * var(--s) * var(--f));line-height:1.1;word-break:keep-all}
 #${OVERLAY_ID} .mg-choice b{flex:none;display:grid;place-items:center;width:calc(40 * var(--s));height:calc(40 * var(--s));border-radius:50%;background:#f8f8f8;color:#283070;font-size:calc(28 * var(--s) * var(--f))}
-#${OVERLAY_ID} .mg-choice.wrong{background:#a04048;box-shadow:inset 0 calc(-6 * var(--s)) 0 #602028;opacity:.7}
-#${OVERLAY_ID} .mg-choice.right{background:#38a048;box-shadow:inset 0 calc(-6 * var(--s)) 0 #206028}
+#${OVERLAY_ID} .mg-choice.wrong{background:var(--edu-bad-bg,#a04048);box-shadow:inset 0 calc(-6 * var(--s)) 0 #602028;opacity:.7}
+#${OVERLAY_ID} .mg-choice.wrong b::after{content:"✖";position:absolute;font-size:calc(18 * var(--s) * var(--f));margin:calc(-30 * var(--s)) 0 0 calc(34 * var(--s));color:#fff}
+#${OVERLAY_ID} .mg-choice.right{background:var(--edu-good-bg,#38a048);box-shadow:inset 0 calc(-6 * var(--s)) 0 #206028}
+#${OVERLAY_ID} .mg-choice.right b::after{content:"✔";position:absolute;font-size:calc(18 * var(--s) * var(--f));margin:calc(-30 * var(--s)) 0 0 calc(34 * var(--s));color:#fff}
+.edu-contrast #${OVERLAY_ID}{filter:contrast(1.3) brightness(1.08)}
+.edu-night #${OVERLAY_ID}{filter:brightness(.82) sepia(.25)}
+.edu-dyslexia #${OVERLAY_ID},.edu-dyslexia #${OVERLAY_ID} *{font-family:"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",Verdana,sans-serif!important;letter-spacing:.06em;word-spacing:.18em}
 #${OVERLAY_ID} .mg-rowbtn{display:flex;gap:calc(8 * var(--s));margin-top:calc(8 * var(--s))}
 #${OVERLAY_ID} .mg-rowbtn button{flex:1}
 #${OVERLAY_ID} .hidden{display:none!important}
-@media (orientation:portrait){#${OVERLAY_ID}{--s:min(1px,0.15vw);--f:1.5}#${OVERLAY_ID} .mg-sub,#${OVERLAY_ID} .mg-keys{display:none}}
+@media (orientation:portrait){#${OVERLAY_ID}{--s:min(1px,0.15vw);--f:calc(1.5 * var(--edu-font,1))}#${OVERLAY_ID} .mg-sub,#${OVERLAY_ID} .mg-keys{display:none}}
 `;
 
 const MAX_DIGITS = 6;
@@ -304,6 +314,13 @@ export function showMathGate(opts: MathGateOptions): Promise<MathGateResult> {
       const q = $(".mg-q");
       q.classList.toggle("long", problem.prompt.split("\n").length > 4);
       q.replaceChildren(richText(problem.prompt));
+      if (problem.figure) {
+        // 그림 문제: 막대그래프 · 도형 · 시계
+        const fig = document.createElement("div");
+        fig.className = "mg-figure";
+        fig.appendChild(drawFigure(problem.figure));
+        q.appendChild(fig);
+      }
       // 읽어 주기: 듣기 문제는 자동으로, 그 밖에는 버튼(또는 설정의 자동 읽기)으로
       const speakText = problem.speak ?? problem.prompt;
       if (canSpeak()) {
@@ -312,10 +329,10 @@ export function showMathGate(opts: MathGateOptions): Promise<MathGateResult> {
         sb.className = "mg-speak";
         sb.textContent = "🔊";
         sb.setAttribute("aria-label", "문제 읽어 주기");
-        sb.addEventListener("click", () => speak(speakText, problem.speak ? "en-US" : undefined));
+        sb.addEventListener("click", () => speak(speakText, problem.speak ? speechLang(problem.speak) : undefined));
         q.append(" ", sb);
         if (problem.speak || loadA11y().autoRead) {
-          speak(speakText, problem.speak ? "en-US" : undefined);
+          speak(speakText, problem.speak ? speechLang(problem.speak) : undefined);
         }
       }
       const box = $(".mg-choices");
@@ -425,6 +442,11 @@ export function showMathGate(opts: MathGateOptions): Promise<MathGateResult> {
     const miss = (reason: "wrong" | "timeout", choiceKey?: string) => {
       misses++;
       totalMisses++;
+      try {
+        opts.onMiss?.(problem);
+      } catch {
+        // 오답 기록이 실패해도 관문은 계속된다
+      }
       if (reason === "timeout") {
         timeouts++;
       }

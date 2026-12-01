@@ -53,11 +53,24 @@ export const CHAPTERS: Chapter[] = Array.from({ length: 20 }, (_, i) => {
 
 export const chapterFor = (floor: number): Chapter | undefined => CHAPTERS.find(c => c.floor === floor);
 
+/** 계절 이야기 (#116): 지금 계절에 맞는 한 줄 */
+export type Season = "spring" | "summer" | "autumn" | "winter";
+export const seasonOf = (now: Date): Season => {
+  const m = now.getMonth() + 1;
+  return m >= 3 && m <= 5 ? "spring" : m >= 6 && m <= 8 ? "summer" : m >= 9 && m <= 11 ? "autumn" : "winter";
+};
+export const SEASON_LINES: Record<Season, string> = {
+  spring: "🌸 봄이에요. 새싹이 돋듯 오늘 배운 것도 쑥쑥 자랄 거예요.",
+  summer: "🌻 여름이에요. 더우니 물도 자주 마시고, 쉬는 시간도 꼭 가져요.",
+  autumn: "🍁 가을이에요. 열매를 거두듯 지금까지 푼 문제들이 힘이 되어 돌아와요.",
+  winter: "⛄ 겨울이에요. 따뜻하게 입고, 한 문제씩 차근차근 해 봐요.",
+};
+
 export const STORY_OVERLAY_ID = "edu-story-card";
 export const STORY_SECONDS = 12;
 
 /** 안내 카드를 띄운다. 이미 열려 있으면 바꾼다. 띄웠으면 true. */
-export function showStory(floor: number): boolean {
+export function showStory(floor: number, now: Date = new Date()): boolean {
   const ch = chapterFor(floor);
   if (!ch || typeof document === "undefined") {
     return false;
@@ -72,7 +85,9 @@ export function showStory(floor: number): boolean {
   who.textContent = `${NPC_NAME}:`;
   const text = document.createElement("div");
   text.textContent = ch.text;
-  box.append(title, who, text);
+  const season = document.createElement("div");
+  season.textContent = SEASON_LINES[seasonOf(now)];
+  box.append(title, who, text, season);
   box.style.cssText =
     "position:fixed;left:50%;top:3vh;transform:translateX(-50%);z-index:2147483050;max-width:min(92vw,640px);padding:12px 18px;border-radius:12px;"
     + "background:#283048;color:#f8f8f8;border:4px solid #78d8f8;font:600 18px/1.45 'Noto Sans KR','Malgun Gothic',sans-serif;cursor:pointer";

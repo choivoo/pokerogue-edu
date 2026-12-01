@@ -1,4 +1,5 @@
 import { loggedInUser } from "#app/account";
+import { effectiveRule } from "#app/edu/care/a11y-store";
 import { type CoopState, coopApi } from "#app/edu/coop/coop-api";
 import { getCoopBattle } from "#app/edu/coop/coop-battle";
 import { advanceCoopFloor, CoopGateAborted, runCoopGate } from "#app/edu/coop/coop-gate";
@@ -7,7 +8,7 @@ import { coopSession, isCoopActive } from "#app/edu/coop/coop-session";
 import { showCoopChoice, showCoopWait } from "#app/edu/coop/coop-ui";
 import { DIFFICULTY_RULES, pointsFor } from "#app/edu/difficulty";
 import { isReviewSkipped } from "#app/edu/game/shop";
-import { rewardSolve } from "#app/edu/game/wallet";
+import { loadWallet, rewardSolve } from "#app/edu/game/wallet";
 import { getLang } from "#app/edu/i18n/lang";
 import { loadAttempts, recordAttempt } from "#app/edu/learn/history";
 import { buildReviewQueue, dueNow } from "#app/edu/learn/review";
@@ -17,6 +18,10 @@ import { pickQuestion } from "#app/edu/select";
 import { showSetup } from "#app/edu/setup-ui";
 import { recordSolve } from "#app/edu/stats";
 import { showStory } from "#app/edu/story/story";
+import { showFloorSummary } from "#app/edu/tools/floor-summary";
+import { isAdaptive, levelOffset } from "#app/edu/tools/misc";
+import { celebrate, claimStreakBonus } from "#app/edu/tools/rewards";
+import { recordWrong } from "#app/edu/tools/wrongbook";
 import { runBoss, showBossResult } from "#app/edu/world/boss";
 import { applyTheme } from "#app/edu/world/cosmetics";
 import { loadCounters } from "#app/edu/world/counters";
@@ -133,6 +138,19 @@ export class MathGatePhase extends Phase {
     const wave = globalScene.currentBattle?.waveIndex ?? 0;
     try {
       applyTheme(loadCounters(currentUsername()).theme);
+      // 내 기념일이면 축하 카드 (오늘 한 번)
+      if (celebrate(currentUsername())) {
+        showFloorSummary({
+          floor: wave + 1,
+          kind: "기념일",
+          perfect: true,
+          misses: 0,
+          seconds: 0,
+          points: 30,
+          streak: 0,
+          bonus: 0,
+        });
+      }
     } catch {
       // 테마를 못 바꿔도 게임에는 영향이 없다
     }
@@ -163,7 +181,8 @@ export class MathGatePhase extends Phase {
       void this.coopAsk(wave, user, profile);
       return;
     }
-    const rule = DIFFICULTY_RULES[profile.difficulty];
+    // 지원 모드(설정)를 켰으면 제한 시간이 없고 오답을 2번 더 허용한다
+    const rule = effectiveRule(DIFFICULTY_RULES[profile.difficulty]);
     const names = globalScene
       .getPlayerParty()
       .map(p => p.getNameToRender({ useIllusion: false }))
@@ -189,6 +208,8 @@ export class MathGatePhase extends Phase {
             names,
             unit: profile.unit,
             units: profile.units,
+            // 난이도 자동 보정(켠 사람만): 최근 20문제로 수준 ±1
+            levelOffset: isAdaptive(user) ? levelOffset(loadAttempts(user)) : 0,
             // 틀렸던 유형은 1·3·7일 뒤에 다시 낸다 (이 기기의 풀이 기록 기준)
             // (복습 쉬는 날을 샀으면 오늘은 복습 문제를 내지 않는다)
             reviewKinds: isReviewSkipped(user)
@@ -197,6 +218,8 @@ export class MathGatePhase extends Phase {
                   .filter(d => d.subject === profile.subject)
                   .map(d => d.kind),
           }),
+        // 틀린 문제는 해설과 함께 오답 노트에 모은다
+        onMiss: q => void recordWrong(user, q),
         scoreFor: ({ level, perfect }) =>
           pointsFor(level, profile.difficulty, perfect, mathGateState.streak + (perfect ? 1 : 0)),
         playSound: key => {
@@ -247,7 +270,22 @@ export class MathGatePhase extends Phase {
         // 새 지역에 들어가면 안내 카드
         showZoneBanner(wave + 1);
         // 학습 포인트(이 기기 지갑, 랭킹 점수와 별개): 연속 정답 콤보가 붙는다
-        rewardSolve(user, result.perfect, result.level, mathGateState.streak, Date.now() - startedAt);
+        const solvedMs = Date.now() - startedAt;
+        const before = loadWallet(user).points;
+        rewardSolve(user, result.perfect, result.level, mathGateState.streak, solvedMs);
+        // 연속 학습일 보너스: 오늘 처음 푼 순간에 한 번
+        const day = claimStreakBonus(user);
+        // 층 요약 카드 (게임을 멈추지 않는다)
+        showFloorSummary({
+          floor: wave + 1,
+          kind: result.kind,
+          perfect: result.perfect,
+          misses: result.misses,
+          seconds: Math.round(solvedMs / 1000),
+          points: loadWallet(user).points - before - day.points,
+          streak: mathGateState.streak,
+          bonus: day.points,
+        });
         // 랭킹 서버에 올린다 (실패해도 게임은 계속된다)
         void submitSolve(user, profile, {
           subject: profile.subject,

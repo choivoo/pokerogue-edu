@@ -8,7 +8,7 @@ begin
   raise notice 'ok  - %', name;
 end $$;
 
-truncate public.edu_users, public.scores cascade;
+truncate public.edu_users, public.scores, public.edu_weekly, public.edu_monthly cascade;
 
 -- 계정 4개: 학생 둘(같은 반), 다른 반 학생, 교사
 select public.edu_register('학생가','abc123'), public.edu_register('학생나','abc123'), public.edu_register('학생다','abc123'), public.edu_register('교사','abc123');
@@ -59,6 +59,51 @@ select pg_temp.check('받은 칭찬을 본다(3개, 보낸 사람 번호 포함)
 select pg_temp.check('안 받은 사람은 비어 있다', (select public.edu_my_praise(current_setting('t.c'))::jsonb -> 'items') = '[]'::jsonb);
 -- #endregion
 
+-- #region 선생님 문제 은행
+select pg_temp.check('교사 아닌 학생은 문제를 올릴 수 없다', (select public.edu_bank_put(current_setting('t.b'),'T:1',4,'1','[]'::jsonb)::jsonb ->> 'error') = 'not a teacher of this class');
+select pg_temp.check('교사라도 다른 반에는 올릴 수 없다', (select public.edu_bank_put(current_setting('t.t'),'T:1',4,'2','[]'::jsonb)::jsonb ->> 'error') = 'not a teacher of this class');
+select pg_temp.check('열쇠가 틀리면 거절(올리기)', (select public.edu_bank_put('nope','T:1',4,'1','[]'::jsonb)::jsonb ->> 'error') = 'session not found');
+select pg_temp.check('선택형 + 숫자형 문제를 올린다(2개)', (select public.edu_bank_put(current_setting('t.t'),'T:1',4,'1',
+  '[{"prompt":"우리 반 이름은?","choices":["해님","달님","별님"],"answer":0,"hint":"밝은 것","explanation":"해님반"},{"prompt":"3+4=","answer":7}]'::jsonb)::jsonb ->> 'count') = '2');
+select pg_temp.check('같은 반 학생은 문제를 받는다(2개, 선택지·정답 번호 포함)', (select jsonb_array_length(public.edu_bank_for_me(current_setting('t.b'))::jsonb -> 'items')) = 2
+  and (select public.edu_bank_for_me(current_setting('t.b'))::jsonb -> 'items' -> 0 -> 'choices' ->> 1) = '달님'
+  and (select public.edu_bank_for_me(current_setting('t.b'))::jsonb -> 'items' -> 1 ->> 'answer') = '7');
+select pg_temp.check('다른 반 학생은 받지 못한다', (select public.edu_bank_for_me(current_setting('t.c'))::jsonb -> 'items') = '[]'::jsonb);
+select pg_temp.check('열쇠가 틀리면 거절(받기)', (select public.edu_bank_for_me('nope')::jsonb ->> 'error') = 'session not found');
+select pg_temp.check('잘못된 문제가 하나라도 있으면 거절(정답 번호가 선택지 밖)', (select public.edu_bank_put(current_setting('t.t'),'T:1',4,'1',
+  '[{"prompt":"좋은 문제","answer":1},{"prompt":"나쁜 문제","choices":["가","나"],"answer":5}]'::jsonb)::jsonb ->> 'error') = 'invalid item');
+select pg_temp.check('  → 이전 문제 2개가 그대로 남아 있다', (select count(*) from public.edu_questions where school_code = 'T:1' and class_name = '1') = 2);
+select pg_temp.check('선택지가 1개뿐이면 거절', (select public.edu_bank_put(current_setting('t.t'),'T:1',4,'1','[{"prompt":"x","choices":["하나"],"answer":0}]'::jsonb)::jsonb ->> 'error') = 'invalid item');
+select pg_temp.check('선택지가 5개면 거절', (select public.edu_bank_put(current_setting('t.t'),'T:1',4,'1','[{"prompt":"x","choices":["1","2","3","4","5"],"answer":0}]'::jsonb)::jsonb ->> 'error') = 'invalid item');
+select pg_temp.check('정답이 숫자가 아니면 거절', (select public.edu_bank_put(current_setting('t.t'),'T:1',4,'1','[{"prompt":"x","answer":"abc"}]'::jsonb)::jsonb ->> 'error') = 'invalid item');
+select pg_temp.check('문제 글이 비었으면 거절', (select public.edu_bank_put(current_setting('t.t'),'T:1',4,'1','[{"prompt":"","answer":1}]'::jsonb)::jsonb ->> 'error') = 'invalid item');
+select pg_temp.check('문제 글이 200자를 넘으면 거절', (select public.edu_bank_put(current_setting('t.t'),'T:1',4,'1', jsonb_build_array(jsonb_build_object('prompt', repeat('가', 201), 'answer', 1)))::jsonb ->> 'error') = 'invalid item');
+select pg_temp.check('배열이 아니면 거절', (select public.edu_bank_put(current_setting('t.t'),'T:1',4,'1','{"a":1}'::jsonb)::jsonb ->> 'error') = 'invalid items');
+select pg_temp.check('201문제는 거절', (select public.edu_bank_put(current_setting('t.t'),'T:1',4,'1', (select jsonb_agg(jsonb_build_object('prompt','p','answer',1)) from generate_series(1,201)))::jsonb ->> 'error') = 'invalid items');
+select pg_temp.check('200문제는 올릴 수 있다', (select public.edu_bank_put(current_setting('t.t'),'T:1',4,'1', (select jsonb_agg(jsonb_build_object('prompt','p'||g,'answer',g)) from generate_series(1,200) g))::jsonb ->> 'count') = '200');
+select pg_temp.check('  → 새로 올리면 이전 것을 통째로 바꾼다(200개)', (select count(*) from public.edu_questions where school_code = 'T:1' and class_name = '1') = 200);
+select pg_temp.check('빈 목록을 올리면 비운다', (select public.edu_bank_put(current_setting('t.t'),'T:1',4,'1','[]'::jsonb)::jsonb ->> 'count') = '0');
+select pg_temp.check('  → 학생에게도 비어 있다', (select jsonb_array_length(public.edu_bank_for_me(current_setting('t.b'))::jsonb -> 'items')) = 0);
+select pg_temp.check('SQL 주입 같은 글은 그냥 글자로 저장된다', (select public.edu_bank_put(current_setting('t.t'),'T:1',4,'1','[{"prompt":"x''); drop table public.scores; --","answer":1}]'::jsonb)::jsonb ->> 'count') = '1');
+select pg_temp.check('  → 표가 그대로 있고 글자도 그대로다', exists (select 1 from public.scores) and (select prompt from public.edu_questions where school_code = 'T:1' and class_name = '1' limit 1) like 'x%drop table%');
+-- #endregion
+
+-- #region 학급 공지
+select pg_temp.check('학생은 공지를 올릴 수 없다', (select public.edu_notice_post(current_setting('t.b'),'T:1',4,'1','안녕')::jsonb ->> 'error') = 'not a teacher of this class');
+select pg_temp.check('다른 반에는 올릴 수 없다', (select public.edu_notice_post(current_setting('t.t'),'T:1',4,'2','안녕')::jsonb ->> 'error') = 'not a teacher of this class');
+select pg_temp.check('열쇠가 틀리면 거절(공지)', (select public.edu_notice_post('nope','T:1',4,'1','안녕')::jsonb ->> 'error') = 'session not found');
+select pg_temp.check('빈 공지는 거절', (select public.edu_notice_post(current_setting('t.t'),'T:1',4,'1','   ')::jsonb ->> 'error') = 'invalid body');
+select pg_temp.check('121자 공지는 거절', (select public.edu_notice_post(current_setting('t.t'),'T:1',4,'1', repeat('가',121))::jsonb ->> 'error') = 'invalid body');
+select pg_temp.check('교사가 공지를 올린다', (select public.edu_notice_post(current_setting('t.t'),'T:1',4,'1','내일은 체험학습 날이에요')::jsonb ->> 'ok') = 'true');
+select pg_temp.check('같은 반 학생이 공지를 본다', (select public.edu_notice_for_me(current_setting('t.b'))::jsonb -> 'items' -> 0 ->> 'body') = '내일은 체험학습 날이에요');
+select pg_temp.check('다른 반 학생은 못 본다', (select public.edu_notice_for_me(current_setting('t.c'))::jsonb -> 'items') = '[]'::jsonb);
+select pg_temp.check('열쇠가 틀리면 거절(보기)', (select public.edu_notice_for_me('nope')::jsonb ->> 'error') = 'session not found');
+select public.edu_notice_post(current_setting('t.t'),'T:1',4,'1','공지 '||g) from generate_series(1,6) g;
+select pg_temp.check('최근 5개만 보인다(가장 새 것이 먼저)', (select jsonb_array_length(public.edu_notice_for_me(current_setting('t.b'))::jsonb -> 'items')) = 5
+  and (select public.edu_notice_for_me(current_setting('t.b'))::jsonb -> 'items' -> 0 ->> 'body') = '공지 6');
+select pg_temp.check('하루에 20개를 넘기면 거절', (select count(*) from generate_series(1,20) g where (public.edu_notice_post(current_setting('t.t'),'T:1',4,'1','도배 '||g)::jsonb ->> 'error') = 'too many today') >= 1);
+-- #endregion
+
 -- #region 주간 반 대항전
 select pg_temp.check('이번 주 반별 합계: 4학년 1반 90점(2명), 2반 30점(1명)', (
   select (j -> 'rows' -> 0 ->> 'class_name') = '1' and (j -> 'rows' -> 0 ->> 'points') = '90' and (j -> 'rows' -> 0 ->> 'students') = '2'
@@ -74,6 +119,18 @@ select pg_temp.check('지난 주(없는 주)는 비어 있다', (select public.e
 select pg_temp.check('평균이 높은 반이 먼저: 1반 평균45 > 2반 평균40', (select public.edu_weekly_class_totals('T:1')::jsonb -> 'rows' -> 0 ->> 'average') = '45');
 -- #endregion
 
+-- #region 월간 MVP
+select pg_temp.check('이번 달 반별 MVP: 1반은 학생가(90점 중 50), 2반은 학생다', (
+  select (j -> 'rows' -> 0 ->> 'class_name') = '1' and (j -> 'rows' -> 0 ->> 'student_no') = '1'
+     and (j -> 'rows' -> 1 ->> 'class_name') = '2' and (j -> 'rows' -> 1 ->> 'student_no') = '3'
+    from (select public.edu_month_mvp('T:1')::jsonb as j) x));
+select pg_temp.check('월 키 형식', (select public.edu_month_mvp('T:1')::jsonb ->> 'month') ~ '^[0-9]{4}-[0-9]{2}$');
+select pg_temp.check('다른 학교는 비어 있다', (select public.edu_month_mvp('OTHER')::jsonb -> 'rows') = '[]'::jsonb);
+select pg_temp.check('지난 달(기록 없음)은 비어 있다', (select public.edu_month_mvp('T:1','2020-01')::jsonb -> 'rows') = '[]'::jsonb);
+update public.scores set points = points + 500 where uid = current_setting('t.ub');
+select pg_temp.check('점수가 오른 학생이 1반 MVP 가 된다', (select public.edu_month_mvp('T:1')::jsonb -> 'rows' -> 0 ->> 'student_no') = '2');
+-- #endregion
+
 -- #region 계정 삭제
 select pg_temp.check('비밀번호가 틀리면 삭제하지 않는다', (select public.edu_delete_account(current_setting('t.a'), 'wrong1')::jsonb ->> 'error') = 'password doesn''t match');
 select pg_temp.check('  → 계정이 남아 있다', exists (select 1 from public.edu_users where username_key = '학생가'));
@@ -83,6 +140,7 @@ select pg_temp.check('계정이 사라졌다', not exists (select 1 from public.
 select pg_temp.check('랭킹 기록도 사라졌다', not exists (select 1 from public.scores where uid = current_setting('t.ua')));
 select pg_temp.check('보낸 칭찬도 함께 사라졌다', (select jsonb_array_length(public.edu_my_praise(current_setting('t.b'))::jsonb -> 'items')) = 0);
 select pg_temp.check('삭제한 계정의 열쇠는 더 못 쓴다', (select public.edu_delete_account(current_setting('t.a'), 'abc123')::jsonb ->> 'error') = 'session not found');
+select pg_temp.check('월간 기록도 함께 사라졌다', not exists (select 1 from public.edu_monthly where uid = current_setting('t.ua')));
 select pg_temp.check('주간 기록도 함께 사라졌다', not exists (select 1 from public.edu_weekly where uid = current_setting('t.ua')));
 select pg_temp.check('다른 사람 기록은 그대로', exists (select 1 from public.scores where uid = current_setting('t.ub')) and exists (select 1 from public.scores where uid = current_setting('t.uc')));
 -- #endregion

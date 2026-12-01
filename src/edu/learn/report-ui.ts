@@ -3,10 +3,12 @@
  * 그리고 백업 내려받기 / 불러오기 / 이 기기의 내 학습 데이터 지우기.
  */
 
+import { runTeacherQuiz } from "#app/edu/bank/play";
 import { applyA11y, loadA11y, nextFontScale, saveA11y } from "#app/edu/care/a11y-store";
 import { guardianReport, toCsv } from "#app/edu/care/care";
 import { loadLimit, nextLimit, saveLimit } from "#app/edu/care/rest-timer";
 import { buyRetry, isDoneToday, runDaily } from "#app/edu/extra/daily";
+import { showLibrary } from "#app/edu/extra/library-ui";
 import { attendanceStreak, streakDayBonus, titleFor } from "#app/edu/game/rules";
 import { buySkipReview, isReviewSkipped } from "#app/edu/game/shop";
 import { loadWallet, RETRY_COST } from "#app/edu/game/wallet";
@@ -23,11 +25,12 @@ import { loadBest, runRace } from "#app/edu/minigame/gugu";
 import { showMemory } from "#app/edu/minigame/memory";
 import { showSpeaking } from "#app/edu/minigame/speaking";
 import { type LearnerProfile, loadProfile, setActiveProfile } from "#app/edu/profile";
-import { deleteAccount, myPraise } from "#app/edu/server/extras-api";
+import { bankForMe, deleteAccount, myPraise, noticesForMe } from "#app/edu/server/extras-api";
 import { showContest } from "#app/edu/social/contest-ui";
 import { SAFE_PHRASES } from "#app/edu/social/social";
 import { loadStats, saveStats } from "#app/edu/stats";
 import { showClassView } from "#app/edu/teacher/class-ui";
+import { showTools } from "#app/edu/tools/tools-ui";
 import { baseCss, closeOverlay, el, isolateKeys } from "#app/edu/ui-kit";
 import { applyTheme } from "#app/edu/world/cosmetics";
 import { loadCounters } from "#app/edu/world/counters";
@@ -298,6 +301,42 @@ export function showReport(opts: { username: string; now?: number }): void {
       r === "ok",
     );
   });
+  // 선생님 문제: 우리 반 문제 은행에서 5문제
+  const bankBtn = el("button", { class: "ghost", text: "선생님 문제", attrs: { type: "button" } });
+  bankBtn.addEventListener("click", async () => {
+    const r = await bankForMe();
+    if (!r.ok) {
+      setMsg(
+        r.error === "no server"
+          ? "서버가 연결되어 있지 않아요."
+          : "문제를 불러오지 못했어요. 로그인 상태를 확인해 주세요.",
+        false,
+      );
+      return;
+    }
+    const items = r.data?.items ?? [];
+    if (items.length === 0) {
+      setMsg("아직 선생님이 올린 문제가 없어요.", false);
+      return;
+    }
+    root.style.display = "none";
+    const out = await runTeacherQuiz({ username, items });
+    root.style.display = "";
+    if (out.status === "done") {
+      setMsg(`선생님 문제 끝! ${out.total}문제 중 ${out.correct}문제를 한 번에 맞혔어요.`);
+    }
+  });
+  // 학급 공지 (서버가 연결되어 있을 때만)
+  const noticeBox = el("div", { class: "ek-note" });
+  void noticesForMe().then(r => {
+    const items = r.data?.items ?? [];
+    if (r.ok && items.length > 0) {
+      noticeBox.textContent = `📢 학급 공지: ${items
+        .slice(0, 3)
+        .map(n => n.body)
+        .join(" · ")}`;
+    }
+  });
   // 둘러보기: 박물관 · 음악 감상실 · 꾸미기 · 화면 저장 · 언어
   const extraBtn = (label: string, run: () => Promise<unknown> | unknown) => {
     const b = el("button", { class: "ghost", text: label, attrs: { type: "button" } });
@@ -334,6 +373,8 @@ export function showReport(opts: { username: string; now?: number }): void {
   const worldRow = el(
     "div",
     { class: "ek-row grow" },
+    extraBtn("🧰 학습 도구", () => showTools({ username })),
+    extraBtn("📚 도서관", () => showLibrary({ username })),
     extraBtn("🏛️ 박물관", () => showMuseum({ username })),
     extraBtn("🎵 음악 감상실", () => showMusic({ username })),
     extraBtn("🎨 꾸미기", () => showDressUp({ username })),
@@ -455,13 +496,14 @@ export function showReport(opts: { username: string; now?: number }): void {
   const a11yRow = el("div", { class: "ek-row grow" }, fontBtn, contrastBtn, readBtn, limitBtn);
   const shareRow = el("div", { class: "ek-row grow" }, csvBtn, guardianBtn);
   const playRow = el("div", { class: "ek-row grow" }, dailyBtn, retryBtn, classBtn);
-  const funRow = el("div", { class: "ek-row grow" }, guguBtn, memoryBtn, speakBtn2, contestBtn, skipBtn);
+  const funRow = el("div", { class: "ek-row grow" }, bankBtn, guguBtn, memoryBtn, speakBtn2, contestBtn, skipBtn);
   funRow.style.marginTop = "calc(8 * var(--s))";
   playRow.style.marginTop = "calc(8 * var(--s))";
   shareRow.style.marginTop = "calc(8 * var(--s))";
   a11yRow.style.marginTop = "calc(8 * var(--s))";
   row.style.marginTop = "calc(12 * var(--s))";
   card.append(
+    noticeBox,
     praiseBox,
     playRow,
     funRow,

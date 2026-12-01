@@ -104,10 +104,13 @@ describe("관문 ↔ 학습 설정 · 점수 · 랭킹", () => {
       hints: 0,
     });
     expect(attempts[0].ms).toBeGreaterThanOrEqual(0);
-    // 학습 포인트(지갑): 한 번에 맞힘 2 × 수준 3 = 6점 (콤보는 3연속부터)
-    // (빨리 맞히면 속도 보너스 +3 이 붙을 수 있어서 6~9점)
-    expect(loadWallet(currentUsername()).points).toBeGreaterThanOrEqual(6);
-    expect(loadWallet(currentUsername()).points).toBeLessThanOrEqual(9);
+    // 학습 포인트(지갑): 한 번에 맞힘 2 × 수준 3 = 6점 (빨리 맞히면 속도 보너스 +3) + 오늘 첫 풀이의 연속 학습 보너스 +10
+    const wallet = loadWallet(currentUsername()).points;
+    expect(wallet).toBeGreaterThanOrEqual(16);
+    expect(wallet).toBeLessThanOrEqual(19);
+    // 층 요약 카드가 떴다
+    expect(document.getElementById("edu-floor-summary")?.textContent).toContain("4층 요약");
+    document.getElementById("edu-floor-summary")?.remove();
     expect(loadStats(currentUsername()).math.points).toBe(0);
     // 랭킹 서버에 올라갔다 (서버 함수 edu_submit_solve)
     // (다른 시험 파일이 남긴 협동 폴링 등이 같은 fetch 로 먼저 들어올 수 있어서, 첫 호출이 아니라 이 함수의 호출을 찾는다)

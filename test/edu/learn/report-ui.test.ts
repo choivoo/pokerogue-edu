@@ -228,4 +228,16 @@ describe("학습 리포트 화면", () => {
     expect(text()).toContain("내 학습 리포트");
     expect(document.querySelectorAll(`#${REPORT_OVERLAY_ID}`)).toHaveLength(1);
   });
+  it("선생님 문제: 서버가 없으면 안내만 한다", async () => {
+    showReport({ username: "u" });
+    btn("선생님 문제").click();
+    await vi.waitFor(() => expect(text()).toContain("서버가 연결되어 있지 않아요"));
+  });
+  it("도서관 버튼이 있고 누르면 허브가 열린다", () => {
+    showReport({ username: "u" });
+    expect(btn("도서관")).toBeTruthy();
+    btn("도서관").click();
+    expect(document.getElementById("edu-library-overlay")).not.toBeNull();
+    document.getElementById("edu-library-overlay")!.remove();
+  });
 });

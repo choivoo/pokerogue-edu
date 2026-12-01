@@ -1,7 +1,7 @@
 /** 과목·학년·학기·난이도에 맞는 문제를 하나 뽑는다. */
 import { ENG_GENS, ENG_TERMS } from "#app/edu/bank-english";
 import { KOR_GENS, KOR_TERMS } from "#app/edu/bank-korean";
-import { type Difficulty, levelForWave } from "#app/edu/difficulty";
+import { clampLevel, type Difficulty, levelForWave } from "#app/edu/difficulty";
 import { MATH_GENS, MATH_TERMS } from "#app/edu/math-curriculum";
 import { type Level, type Question, type Subject, termIndex } from "#app/edu/question";
 import { type UnitDef, unitByNo } from "#app/edu/units";
@@ -26,6 +26,8 @@ export interface PickOptions {
   units?: string[];
   /** 오늘 복습할 문제 유형(틀렸던 유형). 있으면 절반쯤은 이 유형에서 낸다. 협동에서는 쓰지 않는다. */
   reviewKinds?: string[] | undefined;
+  /** 난이도 자동 보정: 문제 수준에 더할 값(-1, 0, +1) */
+  levelOffset?: number | undefined;
 }
 
 /** 복습 유형에서 문제를 찾아 본다. 못 찾으면 undefined (그때는 평소처럼 낸다) */
@@ -117,7 +119,7 @@ function pickFromUnit(
 export function pickQuestion(opts: PickOptions): Question {
   const rng = opts.rng ?? Math.random;
   const current = termIndex(opts.grade, opts.semester);
-  const level = levelForWave(opts.wave, opts.difficulty);
+  const level = clampLevel(levelForWave(opts.wave, opts.difficulty) + (opts.levelOffset ?? 0));
   const names = opts.names ?? [];
   if ((opts.reviewKinds?.length ?? 0) > 0 && rng() < 0.5) {
     const review = pickReview(opts, current, level, rng, names);

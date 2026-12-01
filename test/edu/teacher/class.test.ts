@@ -117,4 +117,58 @@ describe("우리 반 화면", () => {
     await showClassView({ profile, load: vi.fn().mockRejectedValue(new Error("x")), teacherRows: async () => null });
     expect(text()).toContain("서버에 연결하지 못했어요");
   });
+  it("교사: 문제 CSV 를 올리기 전에 검사하고, 올바르면 서버로 보내고, 잘못되면 올리지 않는다", async () => {
+    const put = vi.fn().mockResolvedValue({ ok: true });
+    await showClassView({ profile, myUid: "t", load: vi.fn(), teacherRows: async () => [row(U1, "math", 1)], put });
+    const input = document.querySelector<HTMLInputElement>(`#${CLASS_OVERLAY_ID} input[type=file]`)!;
+    const feed = (text: string) => {
+      const f = new File([text], "q.csv", { type: "text/csv" });
+      Object.defineProperty(input, "files", { value: [f], configurable: true });
+      input.dispatchEvent(new Event("change"));
+    };
+    feed("문제,정답\n질문,abc");
+    await vi.waitFor(() => expect(text()).toContain("올리지 않았어요"));
+    expect(put).not.toHaveBeenCalled();
+    feed("문제,정답,오답1\n해는?,동쪽,서쪽");
+    await vi.waitFor(() => expect(text()).toContain("문제 1개를 올렸어요"));
+    expect(put).toHaveBeenCalledWith(profile, [
+      { prompt: "해는?", choices: ["동쪽", "서쪽"], answer: 0, hint: "", explanation: "" },
+    ]);
+  });
+  it("교사: 문제 모두 지우기는 두 번 눌러야 하고, 공지는 비어 있으면 안내·성공하면 입력 칸이 비워진다", async () => {
+    const put = vi.fn().mockResolvedValue({ ok: true });
+    const post = vi.fn().mockResolvedValue({ ok: true });
+    await showClassView({
+      profile,
+      myUid: "t",
+      load: vi.fn(),
+      teacherRows: async () => [row(U1, "math", 1)],
+      put,
+      post,
+    });
+    buttons()
+      .find(b => b.textContent?.includes("문제 모두 지우기"))!
+      .click();
+    expect(put).not.toHaveBeenCalled();
+    buttons()
+      .find(b => b.textContent?.includes("정말 지울까요"))!
+      .click();
+    await vi.waitFor(() => expect(put).toHaveBeenCalledWith(profile, []));
+    buttons()
+      .find(b => b.textContent?.includes("공지 올리기"))!
+      .click();
+    expect(text()).toContain("공지 내용을 적어 주세요");
+    const input = document.querySelector<HTMLInputElement>(`#${CLASS_OVERLAY_ID} input[type=text]`)!;
+    input.value = "  내일은 소풍  ";
+    buttons()
+      .find(b => b.textContent?.includes("공지 올리기"))!
+      .click();
+    await vi.waitFor(() => expect(post).toHaveBeenCalledWith(profile, "내일은 소풍"));
+    await vi.waitFor(() => expect(input.value).toBe(""));
+  });
+  it("학생 화면에는 문제 올리기·공지 올리기가 없다", async () => {
+    await showClassView({ profile, myUid: U1, load: async s => [row(U2, s, 2)], teacherRows: async () => null });
+    expect(buttons().some(b => b.textContent?.includes("문제 CSV"))).toBe(false);
+    expect(buttons().some(b => b.textContent?.includes("공지 올리기"))).toBe(false);
+  });
 });

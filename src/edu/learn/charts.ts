@@ -2,6 +2,7 @@
 
 import type { KindStat } from "#app/edu/learn/analysis";
 import type { Attempt } from "#app/edu/learn/history";
+import type { HeatCell, HourStat } from "#app/edu/tools/analytics";
 
 const NS = "http://www.w3.org/2000/svg";
 
@@ -73,7 +74,9 @@ export function growthChart(list: readonly Attempt[], now: number, days = 14): S
     const hAll = (d.solved / max) * (H - 40);
     const hOk = (d.perfect / max) * (H - 40);
     s.append(node("rect", { x: x + 3, y: H - 22 - hAll, width: bw - 6, height: hAll, fill: "#6878a8", rx: 3 }));
-    s.append(node("rect", { x: x + 3, y: H - 22 - hOk, width: bw - 6, height: hOk, fill: "#58d068", rx: 3 }));
+    const ok = node("rect", { x: x + 3, y: H - 22 - hOk, width: bw - 6, height: hOk, fill: "#58d068", rx: 3 });
+    ok.style.fill = "var(--edu-good,#58d068)";
+    s.append(ok);
     if (i % 2 === (days - 1) % 2) {
       s.append(
         node(
@@ -97,16 +100,18 @@ export function kindChart(stats: readonly KindStat[], limit = 6): SVGSVGElement 
     const y = 6 + i * rowH;
     s.append(node("text", { x: 4, y: y + 15, "font-size": 13, fill: "#f8f8f8" }, r.kind.slice(0, 16)));
     s.append(node("rect", { x: 150, y, width: 330, height: 18, fill: "#303858", rx: 4 }));
-    s.append(
-      node("rect", {
-        x: 150,
-        y,
-        width: Math.round(330 * r.perfectRate),
-        height: 18,
-        fill: r.perfectRate < 0.7 ? "#e0a020" : "#58d068",
-        rx: 4,
-      }),
-    );
+    const weak = r.perfectRate < 0.7;
+    const barRect = node("rect", {
+      x: 150,
+      y,
+      width: Math.round(330 * r.perfectRate),
+      height: 18,
+      fill: weak ? "#e0a020" : "#58d068",
+      rx: 4,
+    });
+    // 색약 모드: 색은 설정에서 바뀌는 변수로, 모양(막대 길이)과 숫자도 함께 보여 준다
+    barRect.style.fill = weak ? "var(--edu-warn,#e0a020)" : "var(--edu-good,#58d068)";
+    s.append(barRect);
     s.append(
       node(
         "text",
@@ -114,6 +119,67 @@ export function kindChart(stats: readonly KindStat[], limit = 6): SVGSVGElement 
         `${Math.round(r.perfectRate * 100)}% (${r.tries})`,
       ),
     );
+  });
+  return s;
+}
+
+/** 학습 히트맵 (#151): 주(세로 줄) × 요일(가로 줄)로 하루 푼 문제 수를 색의 진하기로 보여 준다 */
+export function heatmapChart(data: readonly (readonly HeatCell[])[]): SVGSVGElement {
+  const cell = 18;
+  const gap = 4;
+  const s = svg(data.length * (cell + gap) + 30, 7 * (cell + gap) + 10, "학습 히트맵");
+  const shade = ["#303858", "#3c6a48", "#48985c", "#58c070", "#88f0a0"];
+  data.forEach((col, w) => {
+    col.forEach((c, d) => {
+      const r = node("rect", {
+        x: 28 + w * (cell + gap),
+        y: 4 + d * (cell + gap),
+        width: cell,
+        height: cell,
+        rx: 3,
+        fill: shade[c.level],
+      });
+      r.appendChild(node("title", {}, `${c.day}: ${c.count}문제`));
+      s.append(r);
+    });
+  });
+  ["월", "화", "수", "목", "금", "토", "일"].forEach((t, i) =>
+    s.append(node("text", { x: 2, y: 4 + i * (cell + gap) + 14, "font-size": 11, fill: "#b8c8f8" }, t)),
+  );
+  return s;
+}
+
+/** 시간대별 풀이 수 막대 (정답률이 높은 시간대는 초록) */
+export function hourChart(stats: readonly HourStat[]): SVGSVGElement {
+  const W = 560;
+  const H = 120;
+  const max = Math.max(1, ...stats.map(h => h.tries));
+  const s = svg(W, H, "시간대별 풀이 그래프");
+  const bw = (W - 20) / 24;
+  stats.forEach(h => {
+    const ht = (h.tries / max) * 80;
+    const good = h.tries >= 5 && h.perfectRate >= 0.8;
+    const hb = node("rect", {
+      x: 10 + h.hour * bw + 2,
+      y: 90 - ht,
+      width: bw - 4,
+      height: ht,
+      fill: good ? "#58d068" : "#6878a8",
+      rx: 2,
+    });
+    if (good) {
+      hb.style.fill = "var(--edu-good,#58d068)";
+    }
+    s.append(hb);
+    if (h.hour % 3 === 0) {
+      s.append(
+        node(
+          "text",
+          { x: 10 + h.hour * bw + bw / 2, y: 108, "text-anchor": "middle", "font-size": 11, fill: "#b8c8f8" },
+          `${h.hour}시`,
+        ),
+      );
+    }
   });
   return s;
 }
