@@ -1,4 +1,5 @@
 import { DIFFICULTY_RULES } from "#app/edu/difficulty";
+import { loadAttempts } from "#app/edu/learn/history";
 import { clearActiveProfile, DEFAULT_PROFILE, setActiveProfile } from "#app/edu/profile";
 import { rankingHooks } from "#app/edu/ranking";
 import { loadStats } from "#app/edu/stats";
@@ -90,6 +91,18 @@ describe("관문 ↔ 학습 설정 · 점수 · 랭킹", () => {
     const kor = loadStats(currentUsername()).kor;
     expect(kor).toMatchObject({ solved: 1, perfect: 1, bestWave: 4, bestStreak: 1 });
     expect(kor.points).toBe(Math.round((10 * 3 + 5 + 1) * 2));
+    // 풀이 기록(오답 복습·약점 분석용)도 남는다
+    const attempts = loadAttempts(currentUsername());
+    expect(attempts).toHaveLength(1);
+    expect(attempts[0]).toMatchObject({
+      subject: "kor",
+      kind: "antonym",
+      level: 3,
+      perfect: true,
+      misses: 0,
+      hints: 0,
+    });
+    expect(attempts[0].ms).toBeGreaterThanOrEqual(0);
     expect(loadStats(currentUsername()).math.points).toBe(0);
     // 랭킹 서버에 올라갔다 (서버 함수 edu_submit_solve)
     await vi.waitFor(() => expect(post).toHaveBeenCalled(), { timeout: 5000 });

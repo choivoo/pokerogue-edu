@@ -6,6 +6,7 @@ import { seededRng } from "#app/edu/coop/coop-rules";
 import { coopSession, isCoopActive } from "#app/edu/coop/coop-session";
 import { showCoopChoice, showCoopWait } from "#app/edu/coop/coop-ui";
 import { DIFFICULTY_RULES, pointsFor } from "#app/edu/difficulty";
+import { recordAttempt } from "#app/edu/learn/history";
 import { getActiveProfile, type LearnerProfile, setActiveProfile } from "#app/edu/profile";
 import { submitSolve } from "#app/edu/ranking";
 import { pickQuestion } from "#app/edu/select";
@@ -153,6 +154,7 @@ export class MathGatePhase extends Phase {
       .map(p => p.getNameToRender({ useIllusion: false }))
       .filter(n => !!n);
 
+    const startedAt = Date.now();
     mathGateHooks
       .show({
         wave,
@@ -206,6 +208,17 @@ export class MathGatePhase extends Phase {
           wave,
           streak: mathGateState.streak,
           perfect: result.perfect,
+        });
+        // 풀이 기록: 오답 복습·약점 분석에 쓴다 (이 기기에만 저장)
+        recordAttempt(user, {
+          at: Date.now(),
+          subject: profile.subject,
+          kind: result.kind,
+          level: result.level,
+          perfect: result.perfect,
+          misses: result.misses,
+          hints: result.hints,
+          ms: Date.now() - startedAt,
         });
         // 랭킹 서버에 올린다 (실패해도 게임은 계속된다)
         void submitSolve(user, profile, {
@@ -271,6 +284,10 @@ export class MathGatePhase extends Phase {
       .filter(n => !!n);
     let perfect = false;
     let level = 1;
+    let kind = "";
+    let misses = 0;
+    let hints = 0;
+    let ms = 0;
     try {
       const res = await runCoopGate({
         api: coopApi,
@@ -279,6 +296,7 @@ export class MathGatePhase extends Phase {
         waitUi: m => mathGateHooks.coopWait(m),
         solveUi: async ({ seed }) => {
           const rng = seededRng(seed);
+          const coopStart = Date.now();
           const result = await mathGateHooks.show({
             wave,
             lang: "ko",
@@ -305,6 +323,10 @@ export class MathGatePhase extends Phase {
           });
           perfect = result.perfect;
           level = result.level;
+          kind = result.kind;
+          misses = result.misses;
+          hints = result.hints;
+          ms = Date.now() - coopStart;
           return { attempts: result.perfect ? 1 : Math.max(2, result.misses + 1) };
         },
       });
@@ -319,6 +341,9 @@ export class MathGatePhase extends Phase {
           streak: mathGateState.streak,
           perfect,
         });
+        if (kind) {
+          recordAttempt(user, { at: Date.now(), subject: profile.subject, kind, level, perfect, misses, hints, ms });
+        }
       }
       // 두 사람이 모두 보상을 받으면 서버의 층이 올라간다
       await advanceCoopFloor(coopApi, room, res.floor);

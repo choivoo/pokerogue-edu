@@ -1,3 +1,4 @@
+import { inputFilterHolder } from "#app/edu/coop/input-filter";
 import { audioManager } from "#app/global-audio-manager";
 import { globalScene } from "#app/global-scene";
 import { settings } from "#app/global-settings-manager";
@@ -276,16 +277,11 @@ export class UI extends Phaser.GameObjects.Container {
    * @param button The {@linkcode Button} being inputted
    * @returns true if the input attempt succeeds
    */
-  /**
-   * 협동 배틀: 입력을 가로채서 "누가 조작하는 화면인지" 확인하는 함수.
-   * 비어 있으면(싱글플레이) 입력은 곧바로 화면에 전달된다.
-   */
-  public static inputFilter: ((button: Button) => boolean) | null = null;
-
   /** 버튼 입력을 화면에 전달한다. 협동이면 먼저 입력 동기화를 거친다. */
   public processInput(button: Button): boolean {
-    if (UI.inputFilter) {
-      return UI.inputFilter(button);
+    // 협동 배틀이면 입력을 가로채서 "누가 조작하는 화면인지" 확인한다 (싱글플레이는 비어 있다)
+    if (inputFilterHolder.filter) {
+      return inputFilterHolder.filter(button);
     }
     return this.processInputRaw(button);
   }

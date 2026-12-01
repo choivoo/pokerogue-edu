@@ -14,10 +14,10 @@ import {
   type SyncedInput,
 } from "#app/edu/coop/coop-input-sync";
 import { seatOfFieldSlot } from "#app/edu/coop/coop-run";
+import { inputFilterHolder } from "#app/edu/coop/input-filter";
 import { globalScene } from "#app/global-scene";
 import type { Button } from "#enums/buttons";
 import { UiMode } from "#enums/ui-mode";
-import { UI } from "#ui/ui";
 
 /** 결정이 필요 없는 화면 (각자 자유롭게 진행) */
 const FREE_MODES = new Set<number>([UiMode.MESSAGE, UiMode.LOADING, UiMode.TITLE]);
@@ -158,7 +158,7 @@ export function startCoopBattle(opts: {
     sync.tick();
   };
   const frame = setInterval(tick, 50);
-  UI.inputFilter = button => sync.processLocal(button);
+  inputFilterHolder.filter = button => sync.processLocal(button);
   globalScene.coopBattle = true;
   const session: CoopBattleSession = {
     room: opts.room,
@@ -168,9 +168,7 @@ export function startCoopBattle(opts: {
     stop: () => {
       clearInterval(timer);
       clearInterval(frame);
-      if (UI.inputFilter) {
-        UI.inputFilter = null;
-      }
+      inputFilterHolder.filter = null;
     },
   };
   current = session;
@@ -207,7 +205,7 @@ export function startCoopBattle(opts: {
 export function stopCoopBattle(): void {
   current?.stop();
   current = null;
-  UI.inputFilter = null;
+  inputFilterHolder.filter = null;
   try {
     globalScene.coopBattle = false;
   } catch {
