@@ -1,0 +1,50 @@
+import { EXTRA_COUNTS, multiStep, scienceQuestion, socialQuestion } from "#app/edu/extra/bank";
+import { checkQuestionAnswer } from "#app/edu/question";
+import { seeded } from "#test/math/seeded-rng";
+import { describe, expect, it } from "vitest";
+
+describe("교양 퀴즈(사회·과학)", () => {
+  it("문제 수가 충분하다", () => {
+    expect(EXTRA_COUNTS.science).toBeGreaterThanOrEqual(20);
+    expect(EXTRA_COUNTS.social).toBeGreaterThanOrEqual(20);
+  });
+  for (const [name, make, category] of [
+    ["과학", scienceQuestion, "과학"],
+    ["사회", socialQuestion, "사회"],
+  ] as const) {
+    it(`${name}: 모든 문제가 4지선다이고 정답이 판정된다 (500번 뽑기)`, () => {
+      const rng = seeded(42);
+      const seen = new Set<string>();
+      for (let i = 0; i < 500; i++) {
+        const q = make(rng);
+        seen.add(q.prompt);
+        expect(q.category).toBe(category);
+        expect(q.choices).toHaveLength(4);
+        expect(new Set(q.choices).size).toBe(4);
+        expect(q.hint.length).toBeGreaterThan(3);
+        expect(q.explanation.length).toBeGreaterThan(3);
+        expect(checkQuestionAnswer(q, String(q.answer + 1))).toBe(true);
+        expect(checkQuestionAnswer(q, String(((q.answer + 1) % 4) + 1))).toBe(false);
+      }
+      expect(seen.size).toBeGreaterThanOrEqual(15); // 여러 문제가 고루 나온다
+    });
+  }
+});
+
+describe("서술형(단계 풀이)", () => {
+  it("모든 단계가 숫자 답이고 해설에 답이 들어 있으며, 2단계 문제는 1단계 답을 알려 준다 (1000번)", () => {
+    const rng = seeded(7);
+    for (let i = 0; i < 1000; i++) {
+      const steps = multiStep(rng);
+      expect(steps.length).toBeGreaterThanOrEqual(2);
+      steps.forEach((q, idx) => {
+        expect(q.choices).toBeUndefined();
+        expect(Number.isInteger(q.answer) && q.answer >= 0 && q.answer <= 999999).toBe(true);
+        expect(q.explanation).toContain(String(q.answer));
+        expect(q.prompt).toContain(`[${idx + 1}단계]`);
+        expect(checkQuestionAnswer(q, String(q.answer))).toBe(true);
+      });
+      expect(steps[1].prompt).toContain(String(steps[0].answer));
+    }
+  });
+});

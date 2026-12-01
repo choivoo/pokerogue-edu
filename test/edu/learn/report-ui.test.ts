@@ -149,4 +149,16 @@ describe("학습 리포트 화면", () => {
     showReport({ username: "u", now });
     expect(text()).toContain("너무 빠른 정답이 6번 연속");
   });
+  it("오늘의 도전·다시 도전권·학습 포인트·반 현황 버튼이 있고 안내 문구가 나온다", () => {
+    localStorage.setItem("pkr_edu_wallet:u", JSON.stringify({ points: 12 }));
+    showReport({ username: "u" });
+    expect(text()).toContain("학습 포인트 12점");
+    expect(btn("오늘의 도전 시작")).toBeTruthy();
+    btn("오늘의 도전").click(); // 학습 설정이 없으면 안내만
+    expect(text()).toContain("먼저 학습 설정을 저장해 주세요");
+    btn("다시 도전권").click();
+    expect(text()).toContain("오늘의 도전을 먼저 해 주세요");
+    btn("우리 반 현황").click();
+    expect(text()).toContain("먼저 학습 설정을 저장해 주세요");
+  });
 });

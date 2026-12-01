@@ -6,7 +6,9 @@
 import { applyA11y, loadA11y, nextFontScale, saveA11y } from "#app/edu/care/a11y-store";
 import { guardianReport, toCsv } from "#app/edu/care/care";
 import { loadLimit, nextLimit, saveLimit } from "#app/edu/care/rest-timer";
+import { buyRetry, isDoneToday, runDaily } from "#app/edu/extra/daily";
 import { attendanceStreak, streakDayBonus, titleFor } from "#app/edu/game/rules";
+import { loadWallet, RETRY_COST } from "#app/edu/game/wallet";
 import { makeBackup, parseBackup } from "#app/edu/infra/backup";
 import { assessRecent } from "#app/edu/infra/cheat";
 import { eraseLocalData } from "#app/edu/infra/erase";
@@ -16,6 +18,7 @@ import { buildReviewQueue, dueNow } from "#app/edu/learn/review";
 import { recommendGrade, weekProgress } from "#app/edu/learn/tuning";
 import { type LearnerProfile, loadProfile, setActiveProfile } from "#app/edu/profile";
 import { loadStats, saveStats } from "#app/edu/stats";
+import { showClassView } from "#app/edu/teacher/class-ui";
 import { baseCss, closeOverlay, el, isolateKeys } from "#app/edu/ui-kit";
 
 export const REPORT_OVERLAY_ID = "edu-report-overlay";
@@ -103,6 +106,7 @@ export function showReport(opts: { username: string; now?: number }): void {
       class: "rp-line",
       text: titles.length > 0 ? `칭호: ${titles.join(" · ")}` : "칭호: 한 유형을 10번 한 번에 맞히면 첫 칭호를 얻어요.",
     }),
+    el("div", { class: "rp-line" }, "학습 포인트 ", el("b", { text: String(loadWallet(username).points) }), "점"),
     cheat.suspicious ? el("div", { class: "ek-note", text: `⚠ ${cheat.reason} 문제를 천천히 읽고 풀어 봐요.` }) : "",
     el("div", { class: "ek-h", text: "더 연습하면 좋은 유형" }),
     list(
@@ -189,6 +193,44 @@ export function showReport(opts: { username: string; now?: number }): void {
       weakKinds: weak.map(w => w.kind),
     });
   });
+  const profileNow = loadProfile(username);
+  const dailyBtn = el("button", { class: "go", text: "", attrs: { type: "button" } });
+  const dailyLabel = () => (isDoneToday(username, now) ? "오늘의 도전 완료 ✔" : "오늘의 도전 시작");
+  dailyBtn.textContent = dailyLabel();
+  dailyBtn.addEventListener("click", async () => {
+    if (!profileNow) {
+      setMsg("먼저 학습 설정을 저장해 주세요.", false);
+      return;
+    }
+    if (isDoneToday(username, now)) {
+      setMsg(`이미 했어요. 학습 포인트 ${RETRY_COST}점으로 다시 도전권을 살 수 있어요.`, false);
+      return;
+    }
+    root.style.display = "none";
+    const r = await runDaily({ username, profile: profileNow, now });
+    root.style.display = "";
+    dailyBtn.textContent = dailyLabel();
+    if (r.status === "done") {
+      setMsg(`오늘의 도전 끝! ${r.total}문제 중 ${r.correct}문제를 한 번에 맞혔어요.`);
+    }
+  });
+  const retryBtn = el("button", { class: "ghost", text: `다시 도전권 (${RETRY_COST}점)`, attrs: { type: "button" } });
+  retryBtn.addEventListener("click", () => {
+    if (buyRetry(username, now)) {
+      dailyBtn.textContent = dailyLabel();
+      setMsg("다시 도전권을 샀어요. 오늘의 도전을 한 번 더 할 수 있어요!");
+    } else {
+      setMsg(isDoneToday(username, now) ? "학습 포인트가 모자라요." : "오늘의 도전을 먼저 해 주세요.", false);
+    }
+  });
+  const classBtn = el("button", { class: "ghost", text: "우리 반 현황(선생님)", attrs: { type: "button" } });
+  classBtn.addEventListener("click", () => {
+    if (!profileNow) {
+      setMsg("먼저 학습 설정을 저장해 주세요.", false);
+      return;
+    }
+    void showClassView({ profile: profileNow });
+  });
   let limit = loadLimit();
   const limitBtn = el("button", { class: "ghost", text: "", attrs: { type: "button" } });
   const limitLabel = () => (limit === 0 ? "쉬는 알림 꺼짐" : `쉬는 알림 ${limit}분`);
@@ -251,9 +293,11 @@ export function showReport(opts: { username: string; now?: number }): void {
   const row = el("div", { class: "ek-row grow" }, exportBtn, importBtn, eraseBtn);
   const a11yRow = el("div", { class: "ek-row grow" }, fontBtn, contrastBtn, limitBtn);
   const shareRow = el("div", { class: "ek-row grow" }, csvBtn, guardianBtn);
+  const playRow = el("div", { class: "ek-row grow" }, dailyBtn, retryBtn, classBtn);
+  playRow.style.marginTop = "calc(8 * var(--s))";
   shareRow.style.marginTop = "calc(8 * var(--s))";
   a11yRow.style.marginTop = "calc(8 * var(--s))";
   row.style.marginTop = "calc(12 * var(--s))";
-  card.append(a11yRow, shareRow, guardianBox, row, file, msg, el("div", { class: "ek-row" }, close));
+  card.append(playRow, a11yRow, shareRow, guardianBox, row, file, msg, el("div", { class: "ek-row" }, close));
   document.body.appendChild(root);
 }

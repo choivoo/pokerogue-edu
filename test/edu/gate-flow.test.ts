@@ -1,4 +1,5 @@
 import { DIFFICULTY_RULES } from "#app/edu/difficulty";
+import { loadWallet } from "#app/edu/game/wallet";
 import { loadAttempts } from "#app/edu/learn/history";
 import { clearActiveProfile, DEFAULT_PROFILE, setActiveProfile } from "#app/edu/profile";
 import { rankingHooks } from "#app/edu/ranking";
@@ -103,6 +104,8 @@ describe("관문 ↔ 학습 설정 · 점수 · 랭킹", () => {
       hints: 0,
     });
     expect(attempts[0].ms).toBeGreaterThanOrEqual(0);
+    // 학습 포인트(지갑): 한 번에 맞힘 2 × 수준 3 = 6점 (콤보는 3연속부터)
+    expect(loadWallet(currentUsername()).points).toBe(6);
     expect(loadStats(currentUsername()).math.points).toBe(0);
     // 랭킹 서버에 올라갔다 (서버 함수 edu_submit_solve)
     await vi.waitFor(() => expect(post).toHaveBeenCalled(), { timeout: 5000 });
