@@ -8,6 +8,7 @@ import { applyA11y, loadA11y, nextFontScale, saveA11y } from "#app/edu/care/a11y
 import { guardianReport, toCsv } from "#app/edu/care/care";
 import { loadLimit, nextLimit, saveLimit } from "#app/edu/care/rest-timer";
 import { buyRetry, isDoneToday, runDaily } from "#app/edu/extra/daily";
+import { showLibrary } from "#app/edu/extra/library-ui";
 import { attendanceStreak, streakDayBonus, titleFor } from "#app/edu/game/rules";
 import { buySkipReview, isReviewSkipped } from "#app/edu/game/shop";
 import { loadWallet, RETRY_COST } from "#app/edu/game/wallet";
@@ -371,6 +372,7 @@ export function showReport(opts: { username: string; now?: number }): void {
   const worldRow = el(
     "div",
     { class: "ek-row grow" },
+    extraBtn("📚 도서관", () => showLibrary({ username })),
     extraBtn("🏛️ 박물관", () => showMuseum({ username })),
     extraBtn("🎵 음악 감상실", () => showMusic({ username })),
     extraBtn("🎨 꾸미기", () => showDressUp({ username })),

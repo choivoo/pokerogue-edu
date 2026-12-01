@@ -77,6 +77,12 @@ export function buildMuseum(username: string): MuseumEntry[] {
   });
   out.push({
     section: "기록",
+    name: "도서관 연습",
+    have: counters.practiceDone > 0,
+    note: `${counters.practiceDone}번`,
+  });
+  out.push({
+    section: "기록",
     name: "구구단 레이스 최고 기록",
     have: !!race,
     note: race ? `점수 ${race.score}` : "아직 기록이 없어요",
