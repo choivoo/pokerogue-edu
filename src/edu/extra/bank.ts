@@ -3,6 +3,7 @@
  * 사회·과학은 랭킹 과목이 아니라 "오늘의 도전" 같은 별도 모드에서만 나온다.
  * [문제, 정답, 오답 3개, 힌트, 해설]
  */
+import { WORDS } from "#app/edu/bank-english";
 import { choiceQ, numQ, type Question, type QuestionBase } from "#app/edu/question";
 import { pick, type Rng, randInt } from "#app/math/math-problems";
 
@@ -374,4 +375,24 @@ export function multiStep(rng: Rng): Question[] {
       `${pay} − ${cost} = ${pay - cost}`,
     ),
   ];
+}
+
+/** 영어 듣기 (#7): 단어를 소리로 듣고 뜻을 고른다. 화면에는 영어 단어를 보여 주지 않는다. */
+export function listeningQuestion(rng: Rng): Question {
+  const w = pick(rng, WORDS);
+  const others = WORDS.filter(x => x.ko !== w.ko && x.en !== w.en);
+  const wrong = new Set<string>();
+  while (wrong.size < 3) {
+    wrong.add(pick(rng, others).ko);
+  }
+  const q = choiceQ(
+    rng,
+    base("eng-listen", "듣기"),
+    "🔊 버튼을 눌러 영어 단어를 듣고, 알맞은 뜻을 고르세요.",
+    w.ko,
+    [...wrong],
+    "단어를 다시 들어 보세요. 🔊 버튼을 누르면 또 들려줘요.",
+    `${w.en} = ${w.ko}`,
+  );
+  return { ...q, speak: w.en };
 }

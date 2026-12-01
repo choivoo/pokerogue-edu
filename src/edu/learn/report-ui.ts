@@ -13,10 +13,13 @@ import { makeBackup, parseBackup } from "#app/edu/infra/backup";
 import { assessRecent } from "#app/edu/infra/cheat";
 import { eraseLocalData } from "#app/edu/infra/erase";
 import { byKind, speedAndAccuracy, weakest } from "#app/edu/learn/analysis";
+import { growthChart, kindChart } from "#app/edu/learn/charts";
 import { loadAttempts } from "#app/edu/learn/history";
 import { buildReviewQueue, dueNow } from "#app/edu/learn/review";
 import { recommendGrade, weekProgress } from "#app/edu/learn/tuning";
 import { type LearnerProfile, loadProfile, setActiveProfile } from "#app/edu/profile";
+import { deleteAccount, myPraise } from "#app/edu/server/extras-api";
+import { SAFE_PHRASES } from "#app/edu/social/social";
 import { loadStats, saveStats } from "#app/edu/stats";
 import { showClassView } from "#app/edu/teacher/class-ui";
 import { baseCss, closeOverlay, el, isolateKeys } from "#app/edu/ui-kit";
@@ -108,6 +111,10 @@ export function showReport(opts: { username: string; now?: number }): void {
     }),
     el("div", { class: "rp-line" }, "학습 포인트 ", el("b", { text: String(loadWallet(username).points) }), "점"),
     cheat.suspicious ? el("div", { class: "ek-note", text: `⚠ ${cheat.reason} 문제를 천천히 읽고 풀어 봐요.` }) : "",
+    el("div", { class: "ek-h", text: "최근 2주 (연한 막대: 푼 문제 · 초록: 한 번에 맞힌 문제)" }),
+    growthChart(attempts, now),
+    el("div", { class: "ek-h", text: "유형별 한 번에 맞힌 비율 (낮은 순)" }),
+    kindChart(byKind(attempts)),
     el("div", { class: "ek-h", text: "더 연습하면 좋은 유형" }),
     list(
       weak.map(w => `${w.kind} — 한 번에 맞힌 비율 ${Math.round(w.perfectRate * 100)}% (${w.tries}번 풀었어요)`),
@@ -223,7 +230,7 @@ export function showReport(opts: { username: string; now?: number }): void {
       setMsg(isDoneToday(username, now) ? "학습 포인트가 모자라요." : "오늘의 도전을 먼저 해 주세요.", false);
     }
   });
-  const classBtn = el("button", { class: "ghost", text: "우리 반 현황(선생님)", attrs: { type: "button" } });
+  const classBtn = el("button", { class: "ghost", text: "우리 반 · 응원 보내기", attrs: { type: "button" } });
   classBtn.addEventListener("click", () => {
     if (!profileNow) {
       setMsg("먼저 학습 설정을 저장해 주세요.", false);
@@ -239,6 +246,46 @@ export function showReport(opts: { username: string; now?: number }): void {
     limit = nextLimit(limit);
     saveLimit(limit);
     limitBtn.textContent = limitLabel();
+  });
+
+  // 받은 응원 (서버가 연결되어 있을 때만)
+  const praiseBox = el("div", { class: "ek-note" });
+  void myPraise().then(r => {
+    const items = r.data?.items ?? [];
+    if (r.ok && items.length > 0) {
+      praiseBox.textContent = `받은 응원: ${items
+        .slice(0, 5)
+        .map(i => `${i.nickname || `${i.student_no ?? "?"}번`}: ${SAFE_PHRASES[i.phrase] ?? ""}`)
+        .join(" · ")}`;
+    }
+  });
+
+  // 서버 계정 삭제: 비밀번호를 다시 입력해야 한다
+  const delPw = el("input", { attrs: { type: "password", placeholder: "비밀번호", autocomplete: "current-password" } });
+  delPw.style.display = "none";
+  let delArmed = false;
+  const delBtn = el("button", { class: "ghost", text: "서버 계정 삭제", attrs: { type: "button" } });
+  delBtn.addEventListener("click", async () => {
+    if (!delArmed) {
+      delArmed = true;
+      delPw.style.display = "";
+      delBtn.textContent = "비밀번호 입력 후 한 번 더 누르면 계정이 영구 삭제돼요";
+      return;
+    }
+    const r = await deleteAccount(delPw.value);
+    if (r.ok) {
+      eraseLocalData(localStorage, username);
+      setMsg("서버 계정과 랭킹 기록을 모두 지웠어요. 이 기기의 기록도 지웠어요.");
+    } else {
+      setMsg(
+        r.error === "password doesn't match"
+          ? "비밀번호가 맞지 않아요."
+          : r.error === "no server"
+            ? "서버가 연결되어 있지 않아요."
+            : "삭제하지 못했어요. 로그인 상태를 확인해 주세요.",
+        false,
+      );
+    }
   });
 
   let armed = false;
@@ -271,6 +318,15 @@ export function showReport(opts: { username: string; now?: number }): void {
     a11y = saveA11y({ ...a11y, highContrast: !a11y.highContrast });
     contrastBtn.classList.toggle("on", a11y.highContrast);
   });
+  const readBtn = el("button", {
+    class: a11y.autoRead ? "ghost on" : "ghost",
+    text: "문제 자동 읽기",
+    attrs: { type: "button" },
+  });
+  readBtn.addEventListener("click", () => {
+    a11y = saveA11y({ ...a11y, autoRead: !a11y.autoRead });
+    readBtn.classList.toggle("on", a11y.autoRead);
+  });
   const close = el("button", { class: "go", text: "닫기", attrs: { type: "button" } });
   const onKey = (e: KeyboardEvent) => {
     if (!root.isConnected) {
@@ -291,13 +347,26 @@ export function showReport(opts: { username: string; now?: number }): void {
   close.addEventListener("click", finish);
 
   const row = el("div", { class: "ek-row grow" }, exportBtn, importBtn, eraseBtn);
-  const a11yRow = el("div", { class: "ek-row grow" }, fontBtn, contrastBtn, limitBtn);
+  const delRow = el("div", { class: "ek-row grow" }, delPw, delBtn);
+  delRow.style.marginTop = "calc(8 * var(--s))";
+  const a11yRow = el("div", { class: "ek-row grow" }, fontBtn, contrastBtn, readBtn, limitBtn);
   const shareRow = el("div", { class: "ek-row grow" }, csvBtn, guardianBtn);
   const playRow = el("div", { class: "ek-row grow" }, dailyBtn, retryBtn, classBtn);
   playRow.style.marginTop = "calc(8 * var(--s))";
   shareRow.style.marginTop = "calc(8 * var(--s))";
   a11yRow.style.marginTop = "calc(8 * var(--s))";
   row.style.marginTop = "calc(12 * var(--s))";
-  card.append(playRow, a11yRow, shareRow, guardianBox, row, file, msg, el("div", { class: "ek-row" }, close));
+  card.append(
+    praiseBox,
+    playRow,
+    a11yRow,
+    shareRow,
+    guardianBox,
+    row,
+    delRow,
+    file,
+    msg,
+    el("div", { class: "ek-row" }, close),
+  );
   document.body.appendChild(root);
 }

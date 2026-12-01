@@ -65,6 +65,12 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -q -f test/edu/sql/coop-test.sql
       - name: 동시에 참가해도 방 인원은 2명 (경쟁 조건 검사)
         run: bash test/edu/sql/coop-race.sh
+      - name: 추가 서버 적용 (계정 삭제 · 교사 권한 · 칭찬 문구, 두 번 실행해도 안전해야 함)
+        run: |
+          psql -v ON_ERROR_STOP=1 -q -f supabase/extras.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/extras.sql
+      - name: 추가 서버 함수 동작 검사
+        run: psql -v ON_ERROR_STOP=1 -q -f test/edu/sql/extras-test.sql
 
   build:
     name: 빌드

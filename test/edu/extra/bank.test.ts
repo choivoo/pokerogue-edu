@@ -1,4 +1,4 @@
-import { EXTRA_COUNTS, multiStep, scienceQuestion, socialQuestion } from "#app/edu/extra/bank";
+import { EXTRA_COUNTS, listeningQuestion, multiStep, scienceQuestion, socialQuestion } from "#app/edu/extra/bank";
 import { checkQuestionAnswer } from "#app/edu/question";
 import { seeded } from "#test/math/seeded-rng";
 import { describe, expect, it } from "vitest";
@@ -45,6 +45,22 @@ describe("서술형(단계 풀이)", () => {
         expect(checkQuestionAnswer(q, String(q.answer))).toBe(true);
       });
       expect(steps[1].prompt).toContain(String(steps[0].answer));
+    }
+  });
+});
+
+describe("영어 듣기", () => {
+  it("영어 단어를 소리로만 알려 주고(화면에는 숨김), 뜻 4지선다이며 정답이 맞다 (300번)", () => {
+    const rng = seeded(9);
+    for (let i = 0; i < 300; i++) {
+      const q = listeningQuestion(rng);
+      expect(q.speak).toMatch(/^[A-Za-z]/);
+      expect(q.prompt).not.toContain(q.speak!);
+      expect(q.choices).toHaveLength(4);
+      expect(new Set(q.choices).size).toBe(4);
+      expect(q.explanation).toContain(q.speak!);
+      expect(q.explanation).toContain(q.choices![q.answer]);
+      expect(checkQuestionAnswer(q, String(q.answer + 1))).toBe(true);
     }
   });
 });

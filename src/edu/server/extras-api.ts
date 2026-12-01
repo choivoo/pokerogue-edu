@@ -1,0 +1,81 @@
+/** 추가 서버 기능(supabase/extras.sql) 호출: 계정 삭제 · 교사 권한 · 칭찬 문구. 서버가 없으면 모두 "서버 없음"으로 답한다. */
+import { SESSION_ID_COOKIE_NAME } from "#app/constants";
+import { BackendError, isBackendOnline, rpc } from "#app/edu/backend";
+import type { LearnerProfile } from "#app/edu/profile";
+import type { RankRow } from "#app/edu/ranking";
+import { getCookie } from "#utils/cookies";
+
+export interface ApiResult<T = object> {
+  ok: boolean;
+  error?: string;
+  data?: T;
+}
+
+const NO_SERVER: ApiResult = { ok: false, error: "no server" };
+
+async function call<T extends object>(fn: string, args: Record<string, unknown>): Promise<ApiResult<T>> {
+  if (!isBackendOnline()) {
+    return NO_SERVER as ApiResult<T>;
+  }
+  const token = getCookie(SESSION_ID_COOKIE_NAME);
+  if (!token) {
+    return { ok: false, error: "session not found" };
+  }
+  try {
+    const res = await rpc<{ ok: boolean; error?: string } & T>(fn, { p_token: token, ...args });
+    return { ok: res.ok, ...(res.error ? { error: res.error } : {}), data: res };
+  } catch (e) {
+    if (e instanceof BackendError) {
+      return { ok: false, error: "connection failed" };
+    }
+    throw e;
+  }
+}
+
+/** 서버 계정과 랭킹·세이브를 모두 지운다 (비밀번호 확인) */
+export const deleteAccount = (password: string) => call("edu_delete_account", { p_password: password });
+
+export const teacherClasses = () =>
+  call<{ classes: { school_code: string; grade: number; class_name: string }[] }>("edu_teacher_classes", {});
+
+export const classReport = (p: LearnerProfile) =>
+  call<{ rows: RankRow[] }>("edu_class_report", {
+    p_school_code: p.school?.code ?? "",
+    p_grade: p.grade,
+    p_class_name: p.className.trim(),
+  });
+
+export const clearNickname = (uid: string) => call("edu_teacher_clear_nickname", { p_uid: uid });
+
+export const sendPraise = (toUid: string, phrase: number) =>
+  call("edu_send_praise", { p_to_uid: toUid, p_phrase: phrase });
+
+export interface PraiseItem {
+  phrase: number;
+  at: string;
+  nickname: string | null;
+  student_no: number | null;
+}
+export const myPraise = () => call<{ items: PraiseItem[] }>("edu_my_praise", {});
+
+export const isUuid = (s: string): boolean => /^[0-9a-f-]{36}$/.test(s);
+
+/** 서버 오류 글을 학생이 읽기 쉬운 말로 */
+export function praiseError(error: string | undefined): string {
+  switch (error) {
+    case "too many for this friend":
+      return "한 친구에게는 하루 3번까지만 보낼 수 있어요.";
+    case "too many today":
+      return "오늘은 응원을 많이 보냈어요. 내일 또 보내요!";
+    case "not in the same class":
+      return "같은 반 친구에게만 보낼 수 있어요.";
+    case "cannot send to yourself":
+      return "나에게는 보낼 수 없어요.";
+    case "no server":
+      return "서버가 연결되어 있지 않아요.";
+    case "session not found":
+      return "로그인이 필요해요.";
+    default:
+      return "보내지 못했어요. 잠시 뒤에 다시 해 주세요.";
+  }
+}

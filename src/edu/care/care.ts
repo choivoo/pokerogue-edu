@@ -48,6 +48,8 @@ export interface A11y {
   touchScale: number;
   nightMode: boolean;
   juniorMode: boolean;
+  /** 문제를 자동으로 읽어 준다 */
+  autoRead: boolean;
 }
 
 export const DEFAULT_A11Y: A11y = {
@@ -58,6 +60,7 @@ export const DEFAULT_A11Y: A11y = {
   touchScale: 1,
   nightMode: false,
   juniorMode: false,
+  autoRead: false,
 };
 
 const clamp = (n: unknown, lo: number, hi: number, d: number): number =>
@@ -78,6 +81,7 @@ export function normalizeA11y(raw: unknown): A11y {
     touchScale: Math.max(clamp(r.touchScale, 1, 2, 1), junior ? 1.5 : 0),
     nightMode: r.nightMode === true,
     juniorMode: junior,
+    autoRead: r.autoRead === true,
   };
 }
 
