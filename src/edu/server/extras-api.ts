@@ -157,3 +157,6 @@ export async function monthMvp(schoolCode: string): Promise<ApiResult<{ month: s
     throw e;
   }
 }
+
+/** 접속 신호: 로그인한 본인의 "지금 접속 중" 표시만 서버에 알린다 (관리자의 동시 접속 확인용) */
+export const heartbeat = () => call("edu_heartbeat", {});

@@ -295,6 +295,9 @@ Discord/Google 로그인, 커뮤니티 메뉴 등 **외부로 나가는 링크�
 
 6. (1.2.0, 선택) **계정 삭제 · 교사 권한 · 칭찬 문구**를 쓰려면 같은 SQL Editor 에서 [`supabase/extras.sql`](supabase/extras.sql) 전체를 한 번 더 **Run** 합니다. (`schema.sql` 을 먼저 실행한 뒤에, 두 번 실행해도 안전해요)
 
+#### 동시 접속자 보기 (운영자만)
+`extras.sql` 을 실행하면 SQL Editor 에서 `select * from public.edu_admin_online();` 로 **지금 접속 중인 사람**(최근 3분)을, `select public.edu_admin_stats();` 로 접속 요약 숫자를 볼 수 있어요. 학생 화면은 이 함수를 부를 수 없게 막혀 있어요. 자세한 설명은 [`docs/관리자-접속현황.md`](docs/관리자-접속현황.md).
+
 #### 교사 지정하기 (운영자만)
 교사 계정은 학생과 같은 방식으로 가입한 뒤, 운영자가 SQL Editor 에서 **학급을 지정**해야 교사 화면이 열려요. (학생이 스스로 교사가 될 수는 없어요)
 
@@ -311,7 +314,7 @@ select id, '교육청코드:학교코드', 4, '1' from public.edu_users where us
 
 ## 개인정보
 
-수집하는 정보: 학교 이름, 학년, 반, 번호, 별명, 점수(그리고 게임 세이브). **실명·연락처·사진은 받지 않습니다.**
+수집하는 정보: 학교 이름, 학년, 반, 번호, 별명, 점수(그리고 게임 세이브), 로그인 중의 **마지막 접속 시각**(운영자가 동시 접속자를 보기 위한 것이며 이력은 쌓지 않아요). **실명·연락처·사진은 받지 않습니다.**
 어린이가 쓰는 서비스라서 별명에 실명을 쓰지 않도록 안내하고, 랭킹은 **동의 체크를 한 계정만** 올라갑니다.
 학교에서 쓸 때는 선생님과 보호자의 동의를 받아 주세요.
 서버를 연결하지 않으면 모든 정보가 그 기기(브라우저) 안에만 있습니다.
@@ -346,7 +349,7 @@ pnpm build:pages     # 배포용 빌드 → dist/
 ```bash
 pnpm vitest run test/edu test/math   # 국영수 · 랭킹 · 계정 서버 · 리포트 · 오늘의 도전 · 교사 화면 테스트 (575개)
 psql -f supabase/schema.sql && psql -f test/edu/sql/schema-test.sql   # 서버 함수 검사 (PostgreSQL, 배포할 때 자동 실행)
-psql -f supabase/extras.sql && psql -f test/edu/sql/extras-test.sql   # 계정 삭제 · 교사 권한 · 응원 검사 (76개, 배포할 때 자동 실행)
+psql -f supabase/extras.sql && psql -f test/edu/sql/extras-test.sql   # 계정 삭제 · 교사 권한 · 응원 검사 (89개, 배포할 때 자동 실행)
 pnpm test                            # 원본 게임 테스트 전체
 ```
 

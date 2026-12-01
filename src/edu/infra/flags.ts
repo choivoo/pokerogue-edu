@@ -11,6 +11,8 @@ export const FLAG_DEFAULTS = {
   backup: true,
   /** 서버 요청 캐시 */
   requestCache: true,
+  /** 접속 신호(관리자가 동시 접속자를 볼 수 있게 1분마다 서버에 알림) */
+  presence: true,
 } as const;
 
 export type FlagName = keyof typeof FLAG_DEFAULTS;
