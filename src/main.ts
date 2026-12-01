@@ -3,6 +3,7 @@ import "#init/init-manifest"; // initializes the manifest, must be done *before*
 import "#app/i18n"; // Initializes i18n on import
 
 import { applyA11y, loadA11y } from "#app/edu/care/a11y-store";
+import { startRestTimer } from "#app/edu/care/rest-timer";
 import { maybeShowDiagnostics } from "#app/edu/diagnose";
 import { installErrorCollector } from "#app/edu/infra/errors";
 import { isEnabled } from "#app/edu/infra/flags";
@@ -27,6 +28,7 @@ try {
 } catch {
   // 저장소를 못 쓰면 기본 모양
 }
+startRestTimer();
 if (isEnabled("errorCollector")) {
   installErrorCollector();
 }
