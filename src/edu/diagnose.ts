@@ -4,6 +4,7 @@
  * 개발자 도구 없이 아이패드에서도 원인을 찾을 수 있게 만들었다.
  */
 import { authHeaders, backend, isSafeUrl, isSecretKey, normalizeKey, normalizeUrl } from "#app/edu/backend";
+import { getCollectedErrors } from "#app/edu/infra/errors";
 import { baseCss, closeOverlay, el, isolateKeys } from "#app/edu/ui-kit";
 import { COOP_VERSION, isCoopEnabled } from "#app/edu/version";
 
@@ -166,6 +167,13 @@ export async function runDiagnostics(): Promise<DiagResult> {
       fail(coop.tip);
     }
   }
+  const errs = getCollectedErrors();
+  const last = errs.at(-1);
+  lines.push({
+    ok: !last,
+    label: "이 기기에서 모은 오류",
+    detail: last ? `${errs.length}개 (마지막: ${last.message.slice(0, 60)})` : "없음",
+  });
 
   return { lines, ok: lines.every(l => l.ok), tip };
 }

@@ -9,6 +9,8 @@
 
 import { SESSION_ID_COOKIE_NAME } from "#app/constants";
 import { authHeaders, BackendError, backend, isBackendOnline, rpc } from "#app/edu/backend";
+import { cached } from "#app/edu/infra/cache";
+import { isEnabled } from "#app/edu/infra/flags";
 import { classLabel, type LearnerProfile } from "#app/edu/profile";
 import type { Subject } from "#app/edu/question";
 import { getCookie } from "#utils/cookies";
@@ -54,11 +56,14 @@ export async function fetchRanking(scope: RankScope, profile: LearnerProfile, su
   } else if (scope === "grade") {
     q.set("grade", `eq.${profile.grade}`);
   }
-  const res = await rankingHooks.fetch(`${rankingHooks.url()}/rest/v1/scores?${q}`, { headers: authHeaders() });
-  if (!res.ok) {
-    throw new Error(`랭킹 서버 오류 (${res.status})`);
-  }
-  return (await res.json()) as RankRow[];
+  const load = async (): Promise<RankRow[]> => {
+    const res = await rankingHooks.fetch(`${rankingHooks.url()}/rest/v1/scores?${q}`, { headers: authHeaders() });
+    if (!res.ok) {
+      throw new Error(`랭킹 서버 오류 (${res.status})`);
+    }
+    return (await res.json()) as RankRow[];
+  };
+  return isEnabled("requestCache") ? cached(`rank:${q}`, load) : load();
 }
 
 export interface ClassTotal {

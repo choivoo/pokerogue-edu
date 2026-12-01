@@ -3,6 +3,9 @@ import "#init/init-manifest"; // initializes the manifest, must be done *before*
 import "#app/i18n"; // Initializes i18n on import
 
 import { maybeShowDiagnostics } from "#app/edu/diagnose";
+import { installErrorCollector } from "#app/edu/infra/errors";
+import { isEnabled } from "#app/edu/infra/flags";
+import { runMigrations } from "#app/edu/infra/migrate";
 import { enableTouchControlsOnQuadrupleTap, isMobile, preventDoubleTapZoom } from "#app/touch-controls";
 import { isBeta, isDev } from "#constants/app-constants";
 import { version } from "#package.json";
@@ -11,6 +14,16 @@ import BBCodeTextPlugin from "phaser4-rex-plugins/plugins/bbcodetext-plugin";
 import InputTextPlugin from "phaser4-rex-plugins/plugins/inputtext-plugin";
 import TransitionImagePackPlugin from "phaser4-rex-plugins/templates/transitionimagepack/transitionimagepack-plugin";
 import UIPlugin from "phaser4-rex-plugins/templates/ui/ui-plugin";
+
+// 저장 데이터 형식 이전과 오류 수집(이 기기 안에만 모은다)
+try {
+  runMigrations(localStorage);
+} catch {
+  // 저장소를 못 쓰면 건너뛴다
+}
+if (isEnabled("errorCollector")) {
+  installErrorCollector();
+}
 
 // 주소 끝에 ?diag 를 붙이면 서버 연결 점검 화면이 뜬다
 maybeShowDiagnostics();

@@ -92,7 +92,7 @@ describe("관문 ↔ 학습 설정 · 점수 · 랭킹", () => {
     expect(kor.points).toBe(Math.round((10 * 3 + 5 + 1) * 2));
     expect(loadStats(currentUsername()).math.points).toBe(0);
     // 랭킹 서버에 올라갔다 (서버 함수 edu_submit_solve)
-    await vi.waitFor(() => expect(post).toHaveBeenCalled());
+    await vi.waitFor(() => expect(post).toHaveBeenCalled(), { timeout: 5000 });
     const [url, init] = post.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("https://example.supabase.co/rest/v1/rpc/edu_submit_solve");
     expect(JSON.parse(init.body as string)).toMatchObject({

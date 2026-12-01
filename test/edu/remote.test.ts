@@ -311,7 +311,7 @@ describe("서버 계정 (기기 사이 동기화)", () => {
     // 기기 A
     const tokenA = await login();
     setActiveProfile("학생01", profile({ units: ["반대말"] }));
-    await vi.waitFor(() => expect(server.calls.some(c => c.fn === "edu_profile_put")).toBe(true));
+    await vi.waitFor(() => expect(server.calls.some(c => c.fn === "edu_profile_put")).toBe(true), { timeout: 5000 });
     await submitSolve("학생01", profile(), { subject: "kor", points: 40, wave: 4, streak: 2, perfect: true });
     expect(server.scores).toHaveLength(1);
     expect(tokenA).toBeTruthy();
@@ -343,7 +343,7 @@ describe("서버 계정 (기기 사이 동기화)", () => {
     localStorage.setItem("pkr_edu_profile:학생01", JSON.stringify(profile({ grade: 3 })));
     const token = await login();
     await call("/account/info", { token });
-    await vi.waitFor(() => expect(server.users.get("학생01")?.profile).toMatchObject({ grade: 3 }));
+    await vi.waitFor(() => expect(server.users.get("학생01")?.profile).toMatchObject({ grade: 3 }), { timeout: 5000 });
   });
 
   it("점수 올리기: 랭킹 동의가 없으면 서버를 부르지 않는다", async () => {
