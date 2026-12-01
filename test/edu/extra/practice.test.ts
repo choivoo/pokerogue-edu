@@ -1,3 +1,4 @@
+import type { BattleScene } from "#app/battle-scene";
 import { LIBRARY_OVERLAY_ID, showLibrary } from "#app/edu/extra/library-ui";
 import { buildPractice, gameTypeChart, runPractice } from "#app/edu/extra/practice";
 import { PRACTICE_SETS } from "#app/edu/extra/practice-bank";
@@ -5,6 +6,7 @@ import { loadWallet } from "#app/edu/game/wallet";
 import { choiceQ } from "#app/edu/question";
 import { loadCounters } from "#app/edu/world/counters";
 import { buildMuseum } from "#app/edu/world/museum";
+import { globalScene, initGlobalScene } from "#app/globals/global-scene";
 import type { MathGateOptions } from "#app/math/math-gate-ui";
 import { OVERLAY_ID, showMathGate } from "#app/math/math-gate-ui";
 import { seeded } from "#test/math/seeded-rng";
@@ -67,8 +69,18 @@ describe("도서관 연습", () => {
     expect(e.have).toBe(true);
     expect(e.note).toBe("1번");
   });
-  it("게임 장면이 없으면 타입표를 못 얻는다(undefined)", async () => {
-    expect(await gameTypeChart()).toBeUndefined();
+  it("게임 장면이 없으면 타입표를 못 얻는다(undefined), 있으면 실제 표를 준다", async () => {
+    const saved = globalScene;
+    try {
+      // (다른 시험 파일이 남긴 게임 장면이 있을 수 있어서, 이 시험이 직접 없앴다가 되돌린다)
+      initGlobalScene(undefined as unknown as BattleScene);
+      expect(await gameTypeChart()).toBeUndefined();
+      initGlobalScene({ gameMode: { challenges: [] } } as unknown as BattleScene);
+      const mult = await gameTypeChart();
+      expect(mult?.(10, 9)).toBe(2); // 물 → 불꽃
+    } finally {
+      initGlobalScene(saved);
+    }
   });
 });
 
@@ -91,11 +103,31 @@ describe("도서관 허브 화면", () => {
     await vi.waitFor(() => expect(text()).toContain("한국사 연습 끝! 5문제 중 4문제"));
   });
   it("타입 상성은 게임 안에서만: 게임 장면이 없으면 안내만 한다", async () => {
-    const run = vi.fn();
-    void showLibrary({ username: "u", run });
-    btn("types").click();
-    await vi.waitFor(() => expect(text()).toContain("게임 안에서만"));
-    expect(run).not.toHaveBeenCalled();
+    const saved = globalScene;
+    try {
+      initGlobalScene(undefined as unknown as BattleScene);
+      const run = vi.fn();
+      void showLibrary({ username: "u", run });
+      btn("types").click();
+      await vi.waitFor(() => expect(text()).toContain("게임 안에서만"));
+      expect(run).not.toHaveBeenCalled();
+    } finally {
+      initGlobalScene(saved);
+    }
+  });
+  it("게임 장면이 있으면 실제 타입표를 넘겨 연습을 시작한다", async () => {
+    const saved = globalScene;
+    try {
+      initGlobalScene({ gameMode: { challenges: [] } } as unknown as BattleScene);
+      const run = vi.fn().mockResolvedValue({ total: 5, correct: 5 });
+      void showLibrary({ username: "u", run });
+      btn("types").click();
+      await vi.waitFor(() => expect(run).toHaveBeenCalled());
+      expect(run.mock.calls[0][0]).toMatchObject({ username: "u", setId: "types" });
+      expect(typeof run.mock.calls[0][0].typeMult).toBe("function");
+    } finally {
+      initGlobalScene(saved);
+    }
   });
 });
 
