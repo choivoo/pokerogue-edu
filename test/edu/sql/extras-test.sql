@@ -59,6 +59,21 @@ select pg_temp.check('받은 칭찬을 본다(3개, 보낸 사람 번호 포함)
 select pg_temp.check('안 받은 사람은 비어 있다', (select public.edu_my_praise(current_setting('t.c'))::jsonb -> 'items') = '[]'::jsonb);
 -- #endregion
 
+-- #region 주간 반 대항전
+select pg_temp.check('이번 주 반별 합계: 4학년 1반 90점(2명), 2반 30점(1명)', (
+  select (j -> 'rows' -> 0 ->> 'class_name') = '1' and (j -> 'rows' -> 0 ->> 'points') = '90' and (j -> 'rows' -> 0 ->> 'students') = '2'
+     and (j -> 'rows' -> 1 ->> 'class_name') = '2' and (j -> 'rows' -> 1 ->> 'points') = '30'
+    from (select public.edu_weekly_class_totals('T:1')::jsonb as j) x));
+select pg_temp.check('주차 키 형식', public.edu_weekly_key() ~ '^[0-9]{4}-W[0-9]{2}$');
+update public.scores set points = points + 10 where uid = current_setting('t.uc');
+select pg_temp.check('점수가 오르면 증가분만 더해진다(2반 40점)', (select public.edu_weekly_class_totals('T:1')::jsonb -> 'rows' -> 1 ->> 'points') = '40');
+update public.scores set points = points - 5 where uid = current_setting('t.uc');
+select pg_temp.check('점수가 줄어도 주간 합계는 줄지 않는다', (select public.edu_weekly_class_totals('T:1')::jsonb -> 'rows' -> 1 ->> 'points') = '40');
+select pg_temp.check('다른 학교는 비어 있다', (select public.edu_weekly_class_totals('OTHER')::jsonb -> 'rows') = '[]'::jsonb);
+select pg_temp.check('지난 주(없는 주)는 비어 있다', (select public.edu_weekly_class_totals('T:1', '2020-W01')::jsonb -> 'rows') = '[]'::jsonb);
+select pg_temp.check('평균이 높은 반이 먼저: 1반 평균45 > 2반 평균40', (select public.edu_weekly_class_totals('T:1')::jsonb -> 'rows' -> 0 ->> 'average') = '45');
+-- #endregion
+
 -- #region 계정 삭제
 select pg_temp.check('비밀번호가 틀리면 삭제하지 않는다', (select public.edu_delete_account(current_setting('t.a'), 'wrong1')::jsonb ->> 'error') = 'password doesn''t match');
 select pg_temp.check('  → 계정이 남아 있다', exists (select 1 from public.edu_users where username_key = '학생가'));
@@ -68,5 +83,6 @@ select pg_temp.check('계정이 사라졌다', not exists (select 1 from public.
 select pg_temp.check('랭킹 기록도 사라졌다', not exists (select 1 from public.scores where uid = current_setting('t.ua')));
 select pg_temp.check('보낸 칭찬도 함께 사라졌다', (select jsonb_array_length(public.edu_my_praise(current_setting('t.b'))::jsonb -> 'items')) = 0);
 select pg_temp.check('삭제한 계정의 열쇠는 더 못 쓴다', (select public.edu_delete_account(current_setting('t.a'), 'abc123')::jsonb ->> 'error') = 'session not found');
+select pg_temp.check('주간 기록도 함께 사라졌다', not exists (select 1 from public.edu_weekly where uid = current_setting('t.ua')));
 select pg_temp.check('다른 사람 기록은 그대로', exists (select 1 from public.scores where uid = current_setting('t.ub')) and exists (select 1 from public.scores where uid = current_setting('t.uc')));
 -- #endregion

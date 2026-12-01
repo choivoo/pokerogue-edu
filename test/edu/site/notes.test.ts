@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { notesPage, renderNotes } from "../../../scripts/pages/notes.mjs";
 
@@ -39,5 +39,35 @@ describe("안내 페이지 (#63, #90)", () => {
   }
   it("조립 스크립트가 두 페이지 링크를 넣는다", () => {
     expect(readFileSync("scripts/pages/assemble-site.mjs", "utf8")).toMatch(/parents\.html[\s\S]*teachers\.html/);
+  });
+});
+
+describe("세계관 페이지와 설치 정보(PWA)", () => {
+  it("world.html 은 완전한 문서이고 외부 스크립트가 없다", () => {
+    const html = readFileSync("site/world.html", "utf8");
+    expect(html).toContain("한소리 선생님");
+    expect(html).not.toMatch(/<script/i);
+    for (const tag of ["ul", "li", "h2", "b"]) {
+      expect(html.match(new RegExp(`<${tag}[ >]`, "g"))?.length ?? 0).toBe(
+        html.match(new RegExp(`</${tag}>`, "g"))?.length ?? 0,
+      );
+    }
+  });
+  it("manifest: 상대 경로, standalone, 128·512 아이콘, 실제 에셋 파일이 있다", async () => {
+    const { playManifest } = await import("../../../scripts/pages/manifest.mjs");
+    const m = playManifest();
+    expect(m.display).toBe("standalone");
+    expect(m.start_url).toBe("./");
+    expect(m.scope).toBe("./");
+    expect(m.icons.map((i: { sizes: string }) => i.sizes)).toEqual(["128x128", "512x512"]);
+    for (const i of m.icons as { src: string }[]) {
+      expect(i.src.startsWith("./")).toBe(true);
+      expect(existsSync(`assets/${i.src.slice(2)}`), i.src).toBe(true);
+    }
+  });
+  it("조립 스크립트가 manifest 와 세계관 링크를 넣는다", () => {
+    const s = readFileSync("scripts/pages/assemble-site.mjs", "utf8");
+    expect(s).toContain("manifest.webmanifest");
+    expect(s).toContain("world.html");
   });
 });

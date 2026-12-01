@@ -6,6 +6,7 @@ import { seededRng } from "#app/edu/coop/coop-rules";
 import { coopSession, isCoopActive } from "#app/edu/coop/coop-session";
 import { showCoopChoice, showCoopWait } from "#app/edu/coop/coop-ui";
 import { DIFFICULTY_RULES, pointsFor } from "#app/edu/difficulty";
+import { isReviewSkipped } from "#app/edu/game/shop";
 import { rewardSolve } from "#app/edu/game/wallet";
 import { loadAttempts, recordAttempt } from "#app/edu/learn/history";
 import { buildReviewQueue, dueNow } from "#app/edu/learn/review";
@@ -14,6 +15,7 @@ import { submitSolve } from "#app/edu/ranking";
 import { pickQuestion } from "#app/edu/select";
 import { showSetup } from "#app/edu/setup-ui";
 import { recordSolve } from "#app/edu/stats";
+import { showStory } from "#app/edu/story/story";
 import { audioManager } from "#app/global-audio-manager";
 import { globalScene } from "#app/global-scene";
 import { showMathGate } from "#app/math/math-gate-ui";
@@ -177,9 +179,12 @@ export class MathGatePhase extends Phase {
             unit: profile.unit,
             units: profile.units,
             // 틀렸던 유형은 1·3·7일 뒤에 다시 낸다 (이 기기의 풀이 기록 기준)
-            reviewKinds: dueNow(buildReviewQueue(loadAttempts(user)))
-              .filter(d => d.subject === profile.subject)
-              .map(d => d.kind),
+            // (복습 쉬는 날을 샀으면 오늘은 복습 문제를 내지 않는다)
+            reviewKinds: isReviewSkipped(user)
+              ? []
+              : dueNow(buildReviewQueue(loadAttempts(user)))
+                  .filter(d => d.subject === profile.subject)
+                  .map(d => d.kind),
           }),
         scoreFor: ({ level, perfect }) =>
           pointsFor(level, profile.difficulty, perfect, mathGateState.streak + (perfect ? 1 : 0)),
@@ -226,6 +231,8 @@ export class MathGatePhase extends Phase {
           hints: result.hints,
           ms: Date.now() - startedAt,
         });
+        // 10층마다 선생님 이야기 카드 (게임을 막지 않는다)
+        showStory(wave + 1);
         // 학습 포인트(이 기기 지갑, 랭킹 점수와 별개): 연속 정답 콤보가 붙는다
         rewardSolve(user, result.perfect, result.level, mathGateState.streak, Date.now() - startedAt);
         // 랭킹 서버에 올린다 (실패해도 게임은 계속된다)

@@ -37,6 +37,75 @@ begin
 end $$;
 -- #endregion
 
+-- #region 주간 반 대항전: 점수가 오를 때마다 이번 주 증가분을 따로 쌓는다 (scores 의 점수 변화를 트리거가 지켜본다)
+create table if not exists public.edu_weekly (
+  uid         text not null,
+  week        text not null,          -- 예: 2026-W49 (한국 시간 기준 월요일 시작)
+  school_code text not null,
+  grade       int  not null,
+  class_name  text not null,
+  points      int  not null default 0 check (points >= 0),
+  primary key (uid, week)
+);
+create index if not exists edu_weekly_class_idx on public.edu_weekly (school_code, week, grade, class_name);
+alter table public.edu_weekly enable row level security;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on public.edu_weekly from anon;
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then
+    revoke all on public.edu_weekly from authenticated;
+  end if;
+end $$;
+
+create or replace function public.edu_weekly_key(p_at timestamptz default now())
+returns text
+language sql
+immutable
+as $$ select to_char(p_at at time zone 'Asia/Seoul', 'IYYY-"W"IW') $$;
+
+create or replace function public.edu_scores_weekly_trg()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_delta int := case when tg_op = 'INSERT' then new.points else new.points - old.points end;
+begin
+  if v_delta > 0 then
+    insert into public.edu_weekly (uid, week, school_code, grade, class_name, points)
+    values (new.uid, public.edu_weekly_key(), new.school_code, new.grade, new.class_name, v_delta)
+    on conflict (uid, week) do update
+      set points = public.edu_weekly.points + v_delta,
+          school_code = excluded.school_code, grade = excluded.grade, class_name = excluded.class_name;
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists edu_scores_weekly on public.scores;
+create trigger edu_scores_weekly after insert or update of points on public.scores
+  for each row execute function public.edu_scores_weekly_trg();
+
+-- 같은 학교의 반별 주간 점수 (기본: 이번 주). 한 반의 학생 수가 달라도 공평하게 1인당 평균도 함께 준다.
+create or replace function public.edu_weekly_class_totals(p_school_code text, p_week text default null)
+returns json
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select json_build_object('week', coalesce(p_week, public.edu_weekly_key()), 'rows', coalesce(json_agg(r order by r.average desc, r.points desc), '[]'::json))
+    from (
+      select grade, class_name, sum(points)::int as points, count(*)::int as students, (sum(points) / count(*))::int as average
+        from public.edu_weekly
+       where school_code = p_school_code and week = coalesce(p_week, public.edu_weekly_key()) and points > 0
+       group by grade, class_name
+    ) r
+$$;
+-- #endregion
+
 -- #region 계정 삭제: 비밀번호를 다시 확인한 뒤 계정·세이브·랭킹·협동 기록을 모두 지운다
 create or replace function public.edu_delete_account(p_token text, p_password text)
 returns json
@@ -55,6 +124,7 @@ begin
   if v_hash is null or v_hash <> crypt(coalesce(p_password, ''), v_hash) then
     return json_build_object('ok', false, 'error', 'password doesn''t match');
   end if;
+  delete from public.edu_weekly where uid = v_id::text;
   delete from public.scores where uid = v_id::text;
   delete from public.edu_users where id = v_id;  -- 세션 · 세이브 · 교사 · 칭찬 · 협동 기록은 함께 지워진다(cascade)
   return json_build_object('ok', true);
@@ -200,7 +270,7 @@ declare
 begin
   foreach fn in array array[
     'edu_delete_account(text,text)', 'edu_teacher_classes(text)', 'edu_class_report(text,text,int,text)',
-    'edu_teacher_clear_nickname(text,text)', 'edu_send_praise(text,text,int)', 'edu_my_praise(text)'
+    'edu_teacher_clear_nickname(text,text)', 'edu_send_praise(text,text,int)', 'edu_my_praise(text)', 'edu_weekly_class_totals(text,text)'
   ] loop
     execute format('revoke execute on function public.%s from public', fn);
     if exists (select 1 from pg_roles where rolname = 'anon') then

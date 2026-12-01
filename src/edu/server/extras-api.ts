@@ -79,3 +79,29 @@ export function praiseError(error: string | undefined): string {
       return "보내지 못했어요. 잠시 뒤에 다시 해 주세요.";
   }
 }
+
+/** 같은 학교의 이번 주 반별 점수 (로그인 없이 읽는 공개 집계) */
+export interface WeeklyRow {
+  grade: number;
+  class_name: string;
+  points: number;
+  students: number;
+  average: number;
+}
+
+export async function weeklyTotals(schoolCode: string): Promise<ApiResult<{ week: string; rows: WeeklyRow[] }>> {
+  if (!isBackendOnline()) {
+    return NO_SERVER as ApiResult<{ week: string; rows: WeeklyRow[] }>;
+  }
+  try {
+    const res = await rpc<{ week: string; rows: WeeklyRow[] }>("edu_weekly_class_totals", {
+      p_school_code: schoolCode,
+    });
+    return { ok: true, data: res };
+  } catch (e) {
+    if (e instanceof BackendError) {
+      return { ok: false, error: "connection failed" };
+    }
+    throw e;
+  }
+}
