@@ -49,6 +49,8 @@ export const baseCss = (id: string, accent = "#f8d030", border = "#707890"): str
 @media (orientation:portrait){#${id}{--s:min(1px,0.15vw);--f:calc(1.35 * var(--edu-font,1))}}
 .edu-contrast #${id}{filter:contrast(1.3) brightness(1.08)}
 .edu-night #${id}{filter:brightness(.82) sepia(.25)}
+/* 읽기 쉬운 글꼴(난독 친화): 픽셀 글꼴 대신 또렷한 글꼴, 자간·단어 간격·줄 간격을 넓힌다 */
+.edu-dyslexia #${id},.edu-dyslexia #${id} *{font-family:"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",Verdana,sans-serif!important;letter-spacing:.06em;word-spacing:.18em;line-height:1.6!important}
 .edu-night.edu-contrast #${id}{filter:contrast(1.2) brightness(.9) sepia(.2)}
 `;
 

@@ -1,5 +1,7 @@
 /** 도서관 연습: 세트 하나에서 문제를 5개 뽑아 풀고 학습 포인트를 받는다. 랭킹 점수와는 무관하다. */
+
 import { DIFFICULTY_RULES } from "#app/edu/difficulty";
+import { multiStep } from "#app/edu/extra/bank";
 import { makePracticeQuestion, PRACTICE_SETS, type TypeMultiplier } from "#app/edu/extra/practice-bank";
 import { rewardSolve } from "#app/edu/game/wallet";
 import type { Question } from "#app/edu/question";
@@ -11,6 +13,19 @@ import { type MathGateOptions, type MathGateResult, showMathGate } from "#app/ma
 export function buildPractice(id: string, rng: () => number, n = 5, typeMult?: TypeMultiplier): Question[] {
   if (!PRACTICE_SETS.some(s => s.id === id)) {
     throw new Error(`알 수 없는 연습 세트: ${id}`);
+  }
+  if (id === "steps") {
+    // 서술형은 2단계가 한 묶음이다: 묶음 단위로 뽑아서 1단계 → 2단계 순서를 지킨다 (3묶음 = 6단계)
+    const chains: Question[] = [];
+    const seenChain = new Set<string>();
+    for (let i = 0; i < 100 && chains.length < Math.ceil(n / 2) * 2; i++) {
+      const chain = multiStep(rng);
+      if (!seenChain.has(chain[0].prompt)) {
+        seenChain.add(chain[0].prompt);
+        chains.push(...chain);
+      }
+    }
+    return chains;
   }
   const out: Question[] = [];
   const seen = new Set<string>();

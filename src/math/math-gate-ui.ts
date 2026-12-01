@@ -135,6 +135,7 @@ const CSS = `
 #${OVERLAY_ID} .mg-choice.right b::after{content:"✔";position:absolute;font-size:calc(18 * var(--s) * var(--f));margin:calc(-30 * var(--s)) 0 0 calc(34 * var(--s));color:#fff}
 .edu-contrast #${OVERLAY_ID}{filter:contrast(1.3) brightness(1.08)}
 .edu-night #${OVERLAY_ID}{filter:brightness(.82) sepia(.25)}
+.edu-dyslexia #${OVERLAY_ID},.edu-dyslexia #${OVERLAY_ID} *{font-family:"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",Verdana,sans-serif!important;letter-spacing:.06em;word-spacing:.18em}
 #${OVERLAY_ID} .mg-rowbtn{display:flex;gap:calc(8 * var(--s));margin-top:calc(8 * var(--s))}
 #${OVERLAY_ID} .mg-rowbtn button{flex:1}
 #${OVERLAY_ID} .hidden{display:none!important}

@@ -1,5 +1,6 @@
 /** 박물관 (#54): 모은 칭호 · 만난 지역 · 쓰러뜨린 보스 · 꾸미기 · 기록을 한곳에서 본다. */
 import { TITLE_STEPS, titleFor } from "#app/edu/game/rules";
+import { translateTree } from "#app/edu/i18n/lang";
 import { byKind } from "#app/edu/learn/analysis";
 import { loadAttempts } from "#app/edu/learn/history";
 import { loadBest } from "#app/edu/minigame/gugu";
@@ -163,6 +164,7 @@ export function showMuseum(opts: { username: string }): Promise<void> {
     const close = el("button", { class: "go", text: "닫기", attrs: { type: "button" } });
     close.addEventListener("click", () => closeOverlay(root, resolve));
     card.append(el("div", { class: "ek-row" }, close));
+    translateTree(root);
     document.body.appendChild(root);
   });
 }

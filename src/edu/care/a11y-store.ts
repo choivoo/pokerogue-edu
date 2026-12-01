@@ -25,6 +25,7 @@ export function applyA11y(a: A11y, root: HTMLElement = document.documentElement)
   root.classList.toggle("edu-contrast", a.highContrast);
   root.classList.toggle("edu-night", a.nightMode);
   root.classList.toggle("edu-junior", a.juniorMode);
+  root.classList.toggle("edu-dyslexia", a.dyslexiaFont);
 }
 
 export function saveA11y(a: A11y): A11y {

@@ -259,3 +259,25 @@ describe("도움말과 튜토리얼 (#170, #70)", () => {
     }
   });
 });
+
+describe("읽기 쉬운 글꼴 (#65 난독 친화)", () => {
+  beforeEach(installStorage);
+  afterEach(reset);
+  it("켜면 클래스가 붙고 끄면 떨어지며 저장된다", () => {
+    saveA11y({ ...DEFAULT_A11Y, dyslexiaFont: true });
+    expect(document.documentElement.classList.contains("edu-dyslexia")).toBe(true);
+    expect(loadA11y().dyslexiaFont).toBe(true);
+    saveA11y({ ...DEFAULT_A11Y });
+    expect(document.documentElement.classList.contains("edu-dyslexia")).toBe(false);
+  });
+  it("CSS: 안내 창과 관문 화면 모두 자간·단어 간격을 넓히고 픽셀 글꼴을 쓰지 않는다", () => {
+    const css = baseCss("x");
+    expect(css).toContain(".edu-dyslexia #x");
+    expect(css).toMatch(/letter-spacing:\.06em/);
+    expect(css).toMatch(/word-spacing:\.18em/);
+    expect(css).toContain("line-height:1.6");
+    const gate = readFileSync("src/math/math-gate-ui.ts", "utf8");
+    expect(gate).toContain(".edu-dyslexia #${OVERLAY_ID}");
+    expect(gate).toMatch(/word-spacing:\.18em/);
+  });
+});

@@ -303,7 +303,7 @@ export const EXTRA_COUNTS = { science: SCIENCE.length, social: SOCIAL.length } a
 /** 서술형(단계 풀이): 한 문제를 두세 단계의 숫자 답으로 나누어 푼다. */
 export function multiStep(rng: Rng): Question[] {
   const b = base("multistep", "서술형");
-  const t = randInt(rng, 0, 2);
+  const t = randInt(rng, 0, 5);
   if (t === 0) {
     const per = randInt(rng, 3, 9);
     const boxes = randInt(rng, 3, 9);
@@ -350,6 +350,76 @@ export function multiStep(rng: Rng): Question[] {
         "개",
         `${total}에서 ${used}를 빼요.`,
         `${total} − ${used} = ${rest}`,
+      ),
+    ];
+  }
+  if (t === 3) {
+    const per = randInt(rng, 4, 9);
+    const bags = randInt(rng, 3, 8);
+    const total = per * bags;
+    const eaten = randInt(rng, 2, total - 1);
+    return [
+      numQ(
+        b,
+        `[1단계] 한 봉지에 사탕이 ${per}개씩 ${bags}봉지 있어요. 사탕은 모두 몇 개일까요?`,
+        total,
+        "개",
+        "(한 봉지의 수) × (봉지 수)",
+        `${per} × ${bags} = ${total}`,
+      ),
+      numQ(
+        b,
+        `[2단계] 그중 ${eaten}개를 먹었어요. 남은 사탕은 몇 개일까요? (1단계 답: ${total}개)`,
+        total - eaten,
+        "개",
+        `${total}에서 ${eaten}을 빼요.`,
+        `${total} − ${eaten} = ${total - eaten}`,
+      ),
+    ];
+  }
+  if (t === 4) {
+    const w = randInt(rng, 3, 15);
+    const h = randInt(rng, 2, 12);
+    return [
+      numQ(
+        b,
+        `[1단계] 가로 ${w}cm, 세로 ${h}cm인 직사각형이 있어요. 가로와 세로를 더하면 몇 cm일까요?`,
+        w + h,
+        "cm",
+        "두 길이를 더해요.",
+        `${w} + ${h} = ${w + h}`,
+      ),
+      numQ(
+        b,
+        `[2단계] 이 직사각형의 둘레는 몇 cm일까요? (1단계 답: ${w + h}cm)`,
+        (w + h) * 2,
+        "cm",
+        "가로와 세로의 합에 2를 곱해요.",
+        `${w + h} × 2 = ${(w + h) * 2}`,
+      ),
+    ];
+  }
+  if (t === 5) {
+    const hh = randInt(rng, 1, 3);
+    const mm = randInt(rng, 5, 55);
+    const rest = randInt(rng, 5, 30);
+    const base = hh * 60 + mm;
+    return [
+      numQ(
+        b,
+        `[1단계] 영화가 ${hh}시간 ${mm}분이에요. 몇 분일까요? (1시간 = 60분)`,
+        base,
+        "분",
+        "시간을 분으로 바꿔서 더해요.",
+        `${hh} × 60 + ${mm} = ${base}`,
+      ),
+      numQ(
+        b,
+        `[2단계] 쉬는 시간 ${rest}분을 더하면 모두 몇 분일까요? (1단계 답: ${base}분)`,
+        base + rest,
+        "분",
+        "1단계 답에 쉬는 시간을 더해요.",
+        `${base} + ${rest} = ${base + rest}`,
       ),
     ];
   }

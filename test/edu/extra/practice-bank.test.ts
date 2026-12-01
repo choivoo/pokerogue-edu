@@ -293,8 +293,8 @@ describe("타입 상성: 게임의 실제 타입표", () => {
 
 describe("연습 세트 목록", () => {
   it("모든 세트가 문제를 만들고, 알 수 없는 세트는 오류", () => {
-    expect(PRACTICE_SETS).toHaveLength(10);
-    expect(new Set(PRACTICE_SETS.map(s => s.id)).size).toBe(10);
+    expect(PRACTICE_SETS).toHaveLength(13);
+    expect(new Set(PRACTICE_SETS.map(s => s.id)).size).toBe(13);
     for (const s of PRACTICE_SETS) {
       valid(makePracticeQuestion(s.id, seeded(7), () => 2));
     }

@@ -352,6 +352,49 @@ describe("학습 도구 화면", () => {
     document.documentElement.removeAttribute("style");
     document.documentElement.className = "";
   });
+  it("접근성 패널: 읽기 쉬운 글꼴을 켜고 끈다", () => {
+    void showTools({ username: "u", now: NOW });
+    openPanel("a11y");
+    expect(text()).toContain("읽기 쉬운 글꼴: 꺼짐");
+    btn("읽기 쉬운 글꼴 켜기").click();
+    expect(text()).toContain("읽기 쉬운 글꼴: 켜짐");
+    expect(document.documentElement.classList.contains("edu-dyslexia")).toBe(true);
+    btn("읽기 쉬운 글꼴 끄기").click();
+    expect(document.documentElement.classList.contains("edu-dyslexia")).toBe(false);
+    document.documentElement.className = "";
+  });
+  it("English UI: 학습 도구 목록과 각 도구 이름이 영어로 보인다", async () => {
+    const { setLang } = await import("#app/edu/i18n/lang");
+    setLang("en");
+    try {
+      void showTools({ username: "u", now: NOW });
+      expect(text()).toContain("Study Tools");
+      for (const label of [
+        "Wrong-answer notebook",
+        "My study plan",
+        "Unit test",
+        "Term summary",
+        "Study analysis",
+        "Record card",
+        "Piggy bank",
+        "Wish list",
+        "Season pass",
+        "Anniversary",
+        "Promotion",
+        "Settings",
+        "Accessibility",
+      ]) {
+        expect(text(), label).toContain(label);
+      }
+      openPanel("piggy");
+      expect(text()).toContain("Deposit 50");
+      expect(text()).toContain("Withdraw all");
+      btn("Tools").click();
+      expect(text()).toContain("Study Tools");
+    } finally {
+      setLang("ko");
+    }
+  });
   it("접근성 패널에서 도움말이 열린다", async () => {
     void showTools({ username: "u", now: NOW });
     openPanel("a11y");

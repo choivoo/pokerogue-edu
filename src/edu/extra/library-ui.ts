@@ -1,6 +1,7 @@
 /** 도서관 허브 (#118): 연습 세트를 한곳에서 고른다. */
 import { gameTypeChart, runPractice } from "#app/edu/extra/practice";
 import { PRACTICE_SETS } from "#app/edu/extra/practice-bank";
+import { translateTree } from "#app/edu/i18n/lang";
 import { baseCss, closeOverlay, el, isolateKeys } from "#app/edu/ui-kit";
 import { loadCounters } from "#app/edu/world/counters";
 
@@ -30,7 +31,7 @@ export function showLibrary(opts: { username: string; run?: typeof runPractice }
       const b = el(
         "button",
         { class: "ghost", attrs: { type: "button", "data-set": s.id } },
-        `${s.emoji} ${s.name}`,
+        el("span", { text: `${s.emoji} ${s.name}` }),
         el("small", { text: s.desc }),
       );
       b.addEventListener("click", async () => {
@@ -61,6 +62,7 @@ export function showLibrary(opts: { username: string; run?: typeof runPractice }
       msg,
       el("div", { class: "ek-row" }, close),
     );
+    translateTree(root);
     document.body.appendChild(root);
     refresh();
   });

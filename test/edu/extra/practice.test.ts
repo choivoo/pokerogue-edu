@@ -38,8 +38,8 @@ describe("도서관 연습", () => {
   it("세트마다 겹치지 않는 5문제를 만든다", () => {
     for (const s of PRACTICE_SETS) {
       const qs = buildPractice(s.id, seeded(11), 5, () => 2);
-      expect(qs.length, s.id).toBe(5);
-      expect(new Set(qs.map(q => `${q.prompt}|${q.speak ?? ""}`)).size, s.id).toBe(5);
+      expect(qs.length, s.id).toBe(s.id === "steps" ? 6 : 5); // 서술형은 3묶음 × 2단계
+      expect(new Set(qs.map(q => `${q.prompt}|${q.speak ?? ""}`)).size, s.id).toBe(qs.length);
     }
     expect(() => buildPractice("nope", seeded(1))).toThrow();
   });
@@ -94,10 +94,10 @@ describe("도서관 허브 화면", () => {
   const btn = (id: string) => document.querySelector<HTMLButtonElement>(`#${LIBRARY_OVERLAY_ID} [data-set="${id}"]`)!;
   const text = () => document.getElementById(LIBRARY_OVERLAY_ID)!.textContent!;
 
-  it("세트 10개 버튼이 있고, 누르면 그 세트를 풀고 결과를 알려 준다", async () => {
+  it("세트 13개 버튼이 있고, 누르면 그 세트를 풀고 결과를 알려 준다", async () => {
     const run = vi.fn().mockResolvedValue({ total: 5, correct: 4 });
     void showLibrary({ username: "u", run });
-    expect(document.querySelectorAll(`#${LIBRARY_OVERLAY_ID} [data-set]`)).toHaveLength(10);
+    expect(document.querySelectorAll(`#${LIBRARY_OVERLAY_ID} [data-set]`)).toHaveLength(13);
     btn("history").click();
     await vi.waitFor(() => expect(run).toHaveBeenCalledWith({ username: "u", setId: "history" }));
     await vi.waitFor(() => expect(text()).toContain("한국사 연습 끝! 5문제 중 4문제"));
@@ -178,5 +178,66 @@ describe("관문 화면: 그림 문제와 한국어 받아쓰기 소리", () => 
     };
     void open(q);
     expect(speakFn.mock.calls[0][0]).toMatchObject({ text: "설거지", lang: "ko-KR" });
+  });
+});
+
+describe("보강: 사회·과학·서술형 연습 세트(#4, #6)", () => {
+  it("사회·과학 세트는 해당 과목 문제만 나온다", async () => {
+    const { makePracticeQuestion } = await import("#app/edu/extra/practice-bank");
+    for (let s = 1; s <= 60; s++) {
+      expect(makePracticeQuestion("social", seeded(s)).category).toBe("사회");
+      expect(makePracticeQuestion("science", seeded(s)).category).toBe("과학");
+    }
+  });
+  it("서술형 세트: 2단계가 한 묶음으로 1단계 → 2단계 순서로 나오고, 2단계 문제는 앞 단계 답을 알려 준다", () => {
+    for (let s = 1; s <= 50; s++) {
+      const qs = buildPractice("steps", seeded(s), 5);
+      expect(qs).toHaveLength(6); // 3묶음 × 2단계
+      for (let i = 0; i < qs.length; i += 2) {
+        expect(qs[i].prompt).toContain("[1단계]");
+        expect(qs[i + 1].prompt).toContain("[2단계]");
+        expect(qs[i + 1].prompt).toContain(String(qs[i].answer));
+      }
+      expect(new Set(qs.filter((_, i) => i % 2 === 0).map(q => q.prompt)).size).toBe(3); // 같은 묶음이 겹치지 않는다
+    }
+  });
+});
+
+describe("English UI: 도서관", () => {
+  beforeEach(installStorage);
+  afterEach(() => {
+    document.body.innerHTML = "";
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "a" }));
+    vi.unstubAllGlobals();
+  });
+  it("영어로 바꾸면 도서관 이름과 모든 연습 세트 이름이 영어로 보인다", async () => {
+    const { setLang } = await import("#app/edu/i18n/lang");
+    setLang("en");
+    try {
+      void showLibrary({ username: "u", run: vi.fn() });
+      const t = document.getElementById(LIBRARY_OVERLAY_ID)!.textContent!;
+      expect(t).toContain("Library");
+      expect(t).toContain("Follow the robot");
+      expect(t).not.toContain("로봇 명령");
+      for (const name of [
+        "Korean history",
+        "Hanja",
+        "Reading",
+        "Dictation",
+        "English spelling",
+        "Thinking math",
+        "Coding basics",
+        "Figures & graphs",
+        "Social studies",
+        "Science",
+        "Step-by-step problems",
+        "Type matchups",
+        "Weather & fields",
+      ]) {
+        expect(t, name).toContain(name);
+      }
+    } finally {
+      setLang("ko");
+    }
   });
 });

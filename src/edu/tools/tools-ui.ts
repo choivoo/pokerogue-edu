@@ -6,6 +6,7 @@ import { showHelp, showTutorial } from "#app/edu/care/help";
 import { DIFFICULTY_RULES } from "#app/edu/difficulty";
 import { attendanceStreak, titleFor } from "#app/edu/game/rules";
 import { loadWallet } from "#app/edu/game/wallet";
+import { translateTree } from "#app/edu/i18n/lang";
 import { byKind } from "#app/edu/learn/analysis";
 import { heatmapChart, hourChart } from "#app/edu/learn/charts";
 import { loadAttempts } from "#app/edu/learn/history";
@@ -471,6 +472,13 @@ export function showTools(opts: { username: string } & ToolsDeps): Promise<void>
           set({ juniorMode: !a.juniorMode }, "저학년 모드를 바꿨어요."),
         ),
         item(
+          `읽기 쉬운 글꼴: ${a.dyslexiaFont ? "켜짐" : "꺼짐"}`,
+          "글자 사이와 줄 사이를 넓히고 또렷한 글꼴로 바꿔요. 글자가 헷갈리거나 읽기 어려울 때 써요.",
+        ),
+        btn(a.dyslexiaFont ? "읽기 쉬운 글꼴 끄기" : "읽기 쉬운 글꼴 켜기", () =>
+          set({ dyslexiaFont: !a.dyslexiaFont }, "읽기 쉬운 글꼴을 바꿨어요."),
+        ),
+        item(
           `지원 모드: ${a.supportMode ? "켜짐" : "꺼짐"}`,
           "제한 시간이 없어지고 틀려도 2번 더 시도할 수 있어요. 천천히 풀고 싶을 때 써요.",
         ),
@@ -522,6 +530,7 @@ export function showTools(opts: { username: string } & ToolsDeps): Promise<void>
         grid.append(b);
       }
       body.replaceChildren(grid);
+      translateTree(root);
     };
     const open = (p: (typeof PANELS)[number]) => {
       title.textContent = p.label;
@@ -529,7 +538,8 @@ export function showTools(opts: { username: string } & ToolsDeps): Promise<void>
       const back = btn("← 도구 목록", home);
       const rerender = () => open(p);
       body.replaceChildren(back, box);
-      void p.panel(box, say, rerender);
+      void Promise.resolve(p.panel(box, say, rerender)).then(() => translateTree(root));
+      translateTree(root);
     };
     card.append(title, body, msg, el("div", { class: "ek-row" }, close));
     document.body.appendChild(root);

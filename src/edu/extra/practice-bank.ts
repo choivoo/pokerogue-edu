@@ -4,6 +4,7 @@
  * 계산으로 만드는 문제는 정답을 직접 계산하고, 읽는 문제는 정답이 글에서 바로 나오도록 썼다.
  */
 import { WORDS } from "#app/edu/bank-english";
+import { multiStep, scienceQuestion, socialQuestion } from "#app/edu/extra/bank";
 import type { Figure } from "#app/edu/extra/figure";
 import { choiceQ, numQ, type Question, type QuestionBase } from "#app/edu/question";
 import { pick, type Rng, randInt } from "#app/math/math-problems";
@@ -864,6 +865,15 @@ export const PRACTICE_SETS: readonly PracticeSet[] = [
   { id: "brain", name: "사고력 수학", emoji: "🧠", desc: "규칙 찾기와 생각하는 문제", idea: "#101" },
   { id: "coding", name: "코딩 기초", emoji: "🤖", desc: "로봇 명령을 따라가 보기", idea: "#102" },
   { id: "figure", name: "그림·그래프", emoji: "📊", desc: "그래프·도형·시계 읽기", idea: "#106" },
+  { id: "social", name: "사회", emoji: "🗺️", desc: "우리나라와 세계, 생활 속 사회", idea: "#4" },
+  { id: "science", name: "과학", emoji: "🔬", desc: "생물·지구·소리·빛 같은 과학", idea: "#4" },
+  {
+    id: "steps",
+    name: "서술형(단계 풀이)",
+    emoji: "🧩",
+    desc: "한 문제를 2단계로 나누어 풀기 (3묶음, 6단계)",
+    idea: "#6",
+  },
   { id: "types", name: "타입 상성", emoji: "⚡", desc: "포켓몬 타입표로 과학 연습", idea: "#122" },
   { id: "field", name: "날씨·필드", emoji: "🌦️", desc: "게임 속 날씨와 필드 효과", idea: "#127" },
 ];
@@ -886,6 +896,12 @@ export function makePracticeQuestion(id: string, rng: Rng, typeMult?: TypeMultip
       return codingQuestion(rng);
     case "figure":
       return figureQuestion(rng);
+    case "social":
+      return socialQuestion(rng);
+    case "science":
+      return scienceQuestion(rng);
+    case "steps":
+      return multiStep(rng)[0];
     case "types":
       return typeQuestion(rng, typeMult ?? (() => 1));
     case "field":
