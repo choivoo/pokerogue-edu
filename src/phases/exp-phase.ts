@@ -1,3 +1,4 @@
+import { eventBuff } from "#app/edu/event/client";
 import { globalScene } from "#app/global-scene";
 import { getPokemonNameWithAffix } from "#app/messages";
 import type { PlayerPokemon } from "#field/pokemon";
@@ -26,7 +27,7 @@ export class ExpPhase extends PlayerPartyMemberPokemonPhase {
     const pokemon = this.getPlayerPokemon();
     const exp = new ValueHolder(this.expValue);
     globalScene.applyModifiers(ExpBoosterModifier, true, exp);
-    exp.value = Math.floor(exp.value);
+    exp.value = Math.floor(exp.value * eventBuff("exp"));
     globalScene.ui.showText(
       i18next.t("battle:expGain", {
         pokemonName: getPokemonNameWithAffix(pokemon),

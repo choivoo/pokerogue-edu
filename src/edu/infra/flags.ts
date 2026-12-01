@@ -13,6 +13,8 @@ export const FLAG_DEFAULTS = {
   requestCache: true,
   /** 접속 신호(관리자가 동시 접속자를 볼 수 있게 1분마다 서버에 알림) */
   presence: true,
+  /** 어드민 어뷰즈 주간 이벤트 (서버에서 켜져 있을 때만 실제로 동작한다) */
+  adminAbuse: true,
 } as const;
 
 export type FlagName = keyof typeof FLAG_DEFAULTS;

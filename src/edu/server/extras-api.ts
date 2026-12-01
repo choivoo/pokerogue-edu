@@ -160,3 +160,33 @@ export async function monthMvp(schoolCode: string): Promise<ApiResult<{ month: s
 
 /** 접속 신호: 로그인한 본인의 "지금 접속 중" 표시만 서버에 알린다 (관리자의 동시 접속 확인용) */
 export const heartbeat = () => call("edu_heartbeat", {});
+
+// #region 1.2.1 어드민 어뷰즈 이벤트 (supabase/event.sql)
+export interface EventGift {
+  id: string;
+  open: boolean;
+  open_sec: number;
+  reward: string;
+  amount: number;
+}
+export interface EventState {
+  server_now: string;
+  phase: "idle" | "pre" | "live" | "ended";
+  kind: "official" | "test";
+  run_key: string;
+  theme: number;
+  starts_at: string;
+  ends_at: string;
+  elapsed: number;
+  next_official: string;
+  buffs: { exp?: number; money?: number; learn?: number; luck?: number };
+  gifts: EventGift[];
+  claimed: string[];
+  admin: boolean;
+}
+export const eventState = () => call<EventState>("edu_event_state", {});
+export const eventClaim = (runKey: string, gift: string) =>
+  call<{ already: boolean; reward: string; amount: number }>("edu_event_claim", { p_run_key: runKey, p_gift: gift });
+export const eventAdmin = (action: string, arg = 0) =>
+  call<{ run_id?: number }>("edu_event_admin", { p_action: action, p_arg: arg });
+// #endregion

@@ -71,6 +71,12 @@ jobs:
           psql -v ON_ERROR_STOP=1 -q -f supabase/extras.sql
       - name: 추가 서버 함수 동작 검사
         run: psql -v ON_ERROR_STOP=1 -q -f test/edu/sql/extras-test.sql
+      - name: 이벤트 서버 적용 (두 번 실행해도 안전해야 함)
+        run: |
+          psql -v ON_ERROR_STOP=1 -q -f supabase/event.sql
+          psql -v ON_ERROR_STOP=1 -q -f supabase/event.sql
+      - name: 이벤트 서버 동작 검사 (시간 규칙 · 권한 · 혜택 · 선물 · 감사 · 실제 시계)
+        run: psql -v ON_ERROR_STOP=1 -q -f test/edu/sql/event-test.sql
 
   build:
     name: 빌드

@@ -6,13 +6,16 @@ import { loggedInUser } from "#app/account";
 import { applyA11y, loadA11y } from "#app/edu/care/a11y-store";
 import { startRestTimer } from "#app/edu/care/rest-timer";
 import { maybeShowDiagnostics } from "#app/edu/diagnose";
+import { startEventClient } from "#app/edu/event/client";
 import { installErrorCollector } from "#app/edu/infra/errors";
 import { isEnabled } from "#app/edu/infra/flags";
 import { runMigrations } from "#app/edu/infra/migrate";
 import { startPresence } from "#app/edu/server/presence";
 import { installSharedPc } from "#app/edu/tools/misc";
+import { globalScene } from "#app/global-scene";
 import { enableTouchControlsOnQuadrupleTap, isMobile, preventDoubleTapZoom } from "#app/touch-controls";
 import { isBeta, isDev } from "#constants/app-constants";
+import { PokeballType } from "#enums/pokeball";
 import { version } from "#package.json";
 import Phaser from "phaser";
 import BBCodeTextPlugin from "phaser4-rex-plugins/plugins/bbcodetext-plugin";
@@ -36,6 +39,19 @@ installSharedPc(() => loggedInUser?.username);
 if (isEnabled("presence")) {
   // 관리자가 동시 접속자를 볼 수 있게 1분마다 "접속 중" 신호 (로그인 전·서버 없음이면 아무것도 보내지 않는다)
   startPresence();
+}
+if (isEnabled("adminAbuse")) {
+  // 서버가 알려 주는 주간 이벤트(방송·혜택·선물). 서버에서 꺼져 있거나 로그인 전이면 아무 일도 하지 않는다
+  startEventClient({
+    sink: {
+      addMoney: n => globalScene?.addMoney?.(n),
+      addBalls: n => {
+        if (globalScene?.pokeballCounts) {
+          globalScene.pokeballCounts[PokeballType.POKEBALL] += n;
+        }
+      },
+    },
+  });
 }
 if (isEnabled("errorCollector")) {
   installErrorCollector();
