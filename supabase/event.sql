@@ -1,6 +1,6 @@
 -- 1.2.1 ADMIN ABUSE EVENT: 서버가 시각만 보고 스스로 진행하는 주간 라이브 이벤트 (매주 수요일 12:00~13:20 KST)
 -- schema.sql, coop.sql, extras.sql 을 먼저 실행한 뒤 이 파일 전체를 Run 하세요. (두 번 실행해도 안전합니다)
--- 이벤트는 기본 "꺼짐" 입니다. 켜기: select public.edu_event_set_enabled(true);  (SQL Editor, 운영자만)
+-- Run 하면 모두를 대상으로 자동 실행이 켜집니다(운영자가 직접 끈 적이 없을 때). 끄기: select public.edu_event_set_enabled(false);
 -- 비상 정지: select public.edu_event_set_stopped(true);
 
 -- #region 설정 · 권한 · 기록
@@ -10,6 +10,8 @@ create table if not exists public.edu_event_config (
   stopped boolean not null default false
 );
 insert into public.edu_event_config (id) values (1) on conflict do nothing;
+-- 모두를 대상으로 자동 실행: 운영자가 한 번도 끄거나 켠 적이 없으면(감사 기록 없음) 이 파일을 Run 할 때 켠다.
+-- 끄려면 select public.edu_event_set_enabled(false); (이후에는 다시 Run 해도 켜지지 않는다)
 
 -- 이벤트 운영자: 닉네임이 아니라 계정 ID(user_id)로만 판정한다
 create table if not exists public.edu_event_admins (
@@ -85,6 +87,9 @@ begin
       public.edu_event_claims, public.edu_event_log, public.edu_event_audit from authenticated;
   end if;
 end $$;
+update public.edu_event_config set enabled = true
+ where id = 1 and not enabled
+   and not exists (select 1 from public.edu_event_audit where action in ('sql_enable', 'enable', 'disable'));
 -- #endregion
 
 -- #region 시간 규칙 (서버 시각만이 기준): 첫 회 2026-12-02 12:00 KST, 이후 매주 수요일, 80분

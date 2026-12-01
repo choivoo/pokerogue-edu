@@ -7,6 +7,8 @@ export interface ScenarioLine {
   important?: boolean;
 }
 
+import { teaserLine } from "#app/edu/event/teaser";
+
 export const SPEAKER = "선뙈지";
 const MIN = 60;
 
@@ -261,7 +263,7 @@ export function scenarioFor(theme: number, kind: "official" | "test", week = 0, 
     { at: 30 * MIN, lines: ["이제 학습 보상을 올립니다!", "친구와 협동하면 더욱 풍부한 보상을 받을 수 있습니다!"] },
     { at: 45 * MIN, lines: ["두 번째 선물이 곧 열립니다!"] },
     { at: 60 * MIN, lines: ["관리자 특별 선물을 공개합니다!"] },
-    { at: 70 * MIN, lines: ["다음 업데이트 예고를 공개합니다!"], important: true },
+    { at: 70 * MIN, lines: ["다음 업데이트 예고를 공개합니다!", teaserLine(week)], important: true },
     {
       at: 78 * MIN,
       lines: [

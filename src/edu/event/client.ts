@@ -4,6 +4,7 @@
  * - 처음 접속했을 때 이미 지나간 대사는 몰아서 보여 주지 않는다.
  */
 
+import { hudText, renderHud } from "#app/edu/event/hud";
 import { enqueueBroadcast } from "#app/edu/event/overlay";
 import { dueLines, type ScenarioLine, scenarioFor } from "#app/edu/event/scenario";
 import { type EventState, eventClaim, eventState } from "#app/edu/server/extras-api";
@@ -54,6 +55,7 @@ export function applyState(state: EventState, now = Date.now()): void {
 
 /** 1초마다: 지금 시각에 해당하는 대사를 방송한다 */
 export function playDue(now = Date.now()): ScenarioLine[] {
+  renderHud(held && now - held.fetchedAt <= STALE_MS ? hudText(held.state, now, held.fetchedAt) : "");
   if (!held || held.state.phase === "idle" || now - held.fetchedAt > STALE_MS) {
     return [];
   }

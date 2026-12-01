@@ -196,3 +196,29 @@ describe("조회 간격", () => {
     expect(nextPollMs("live", 2)).toBe(40_000);
   });
 });
+
+import { fmtRemain, hudText, removeHud } from "#app/edu/event/hud";
+import { TEASERS, teaserFor } from "#app/edu/event/teaser";
+
+describe("예고 · HUD", () => {
+  it("예고는 실제 로드맵 항목에서 돌아가며 나오고, 70분 대본에 들어간다", () => {
+    expect(TEASERS.length).toBeGreaterThanOrEqual(10);
+    expect(teaserFor(0)).not.toBe(teaserFor(1));
+    const sc = scenarioFor(3, "official", 3);
+    expect(sc.find(l => l.at === 70 * 60)?.lines.join()).toContain(teaserFor(3));
+  });
+  it("남은 시간 표기", () => {
+    expect(fmtRemain(3725)).toBe("01:02:05");
+    expect(fmtRemain(90000)).toBe("1일 01:00:00");
+    expect(fmtRemain(-5)).toBe("00:00:00");
+  });
+  it("진행 중에는 혜택과 남은 시간, 평소에는 다음까지 남은 시간", () => {
+    const live = hudText(st({}, 100), START + 100_000, START + 100_000);
+    expect(live).toContain("경험치 ×2");
+    expect(live).toContain("남은 01:18:20");
+    const idle = hudText(st({ phase: "idle", buffs: {}, starts_at: "2026-12-09T03:00:00Z" }, 0), START, START);
+    expect(idle).toContain("다음 어드민 어뷰즈까지 7일");
+    expect(hudText(undefined, 0, 0)).toBe("");
+    removeHud();
+  });
+});
