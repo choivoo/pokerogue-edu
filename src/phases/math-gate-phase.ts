@@ -6,6 +6,7 @@ import { seededRng } from "#app/edu/coop/coop-rules";
 import { coopSession, isCoopActive } from "#app/edu/coop/coop-session";
 import { showCoopChoice, showCoopWait } from "#app/edu/coop/coop-ui";
 import { DIFFICULTY_RULES, pointsFor } from "#app/edu/difficulty";
+import { rewardSolve } from "#app/edu/game/wallet";
 import { loadAttempts, recordAttempt } from "#app/edu/learn/history";
 import { buildReviewQueue, dueNow } from "#app/edu/learn/review";
 import { getActiveProfile, type LearnerProfile, setActiveProfile } from "#app/edu/profile";
@@ -225,6 +226,8 @@ export class MathGatePhase extends Phase {
           hints: result.hints,
           ms: Date.now() - startedAt,
         });
+        // 학습 포인트(이 기기 지갑, 랭킹 점수와 별개): 연속 정답 콤보가 붙는다
+        rewardSolve(user, result.perfect, result.level, mathGateState.streak);
         // 랭킹 서버에 올린다 (실패해도 게임은 계속된다)
         void submitSolve(user, profile, {
           subject: profile.subject,
