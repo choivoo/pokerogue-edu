@@ -24,6 +24,27 @@ export interface PickOptions {
   unit?: number | undefined;
   /** (예전 방식) 연습할 문제 유형. `unit` 이 있으면 쓰지 않는다. */
   units?: string[];
+  /** 오늘 복습할 문제 유형(틀렸던 유형). 있으면 절반쯤은 이 유형에서 낸다. 협동에서는 쓰지 않는다. */
+  reviewKinds?: string[] | undefined;
+}
+
+/** 복습 유형에서 문제를 찾아 본다. 못 찾으면 undefined (그때는 평소처럼 낸다) */
+function pickReview(opts: PickOptions, current: number, level: Level, rng: Rng, names: string[]): Question | undefined {
+  const kinds = opts.reviewKinds ?? [];
+  const def = opts.unit !== undefined && opts.unit > 0 ? unitByNo(opts.subject, current, opts.unit) : undefined;
+  for (let i = 0; i < 150; i++) {
+    let q: Question | undefined;
+    if (def) {
+      q = pickFromUnit(opts.subject, def, level, rng, names, undefined);
+    } else {
+      const term = current > 0 && rng() < 0.4 ? current - randInt(rng, 1, Math.min(2, current)) : current;
+      q = makeForTerm(opts.subject, term, level, rng, names);
+    }
+    if (q && kinds.includes(q.kind) && q.kind !== opts.exclude) {
+      return q;
+    }
+  }
+  return undefined;
 }
 
 /** 비례식 문제를 공통 형식으로 바꾼다 */
@@ -98,6 +119,12 @@ export function pickQuestion(opts: PickOptions): Question {
   const current = termIndex(opts.grade, opts.semester);
   const level = levelForWave(opts.wave, opts.difficulty);
   const names = opts.names ?? [];
+  if ((opts.reviewKinds?.length ?? 0) > 0 && rng() < 0.5) {
+    const review = pickReview(opts, current, level, rng, names);
+    if (review) {
+      return review;
+    }
+  }
   // 단원 하나를 골랐으면 그 단원의 문제만 낸다 (복습 문제는 섞지 않는다)
   if (opts.unit !== undefined && opts.unit > 0) {
     const def = unitByNo(opts.subject, current, opts.unit);

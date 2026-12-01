@@ -2,7 +2,7 @@ import { loadAttempts, recordAttempt } from "#app/edu/learn/history";
 import { REPORT_OVERLAY_ID, showReport } from "#app/edu/learn/report-ui";
 import { saveProfile } from "#app/edu/profile";
 import { loadStats } from "#app/edu/stats";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const DAY = 86_400_000;
 const text = () => document.getElementById(REPORT_OVERLAY_ID)?.textContent ?? "";
@@ -27,6 +27,18 @@ function installStorage(): void {
 }
 
 describe("학습 리포트 화면", () => {
+  const realCreate = URL.createObjectURL;
+  const realRevoke = URL.revokeObjectURL;
+  afterEach(() => {
+    // 시험 파일끼리 window 를 공유하므로, 열어 둔 화면과 키 리스너·가짜 저장소를 남기지 않는다
+    document.body.innerHTML = "";
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "a" })); // 닫힌 화면의 리스너가 스스로 빠진다
+    document.documentElement.classList.remove("edu-contrast");
+    document.documentElement.style.removeProperty("--edu-font");
+    vi.unstubAllGlobals();
+    URL.createObjectURL = realCreate;
+    URL.revokeObjectURL = realRevoke;
+  });
   beforeEach(() => {
     installStorage();
     document.body.innerHTML = "";
@@ -90,5 +102,51 @@ describe("학습 리포트 화면", () => {
       btn("글자 크기").click();
     }
     expect(document.documentElement.style.getPropertyValue("--edu-font")).toBe("1"); // 2 다음은 처음으로
+  });
+  it("칭호·연속 학습일·보호자 요약·CSV·쉬는 알림 설정이 동작한다", () => {
+    const now = new Date(2026, 11, 3, 12).getTime();
+    for (let d = 0; d < 3; d++) {
+      for (let i = 0; i < 10; i++) {
+        recordAttempt("u", {
+          at: now - d * DAY - i,
+          subject: "kor",
+          kind: "proverb",
+          level: 2,
+          perfect: true,
+          misses: 0,
+          hints: 0,
+          ms: 5000,
+        });
+      }
+    }
+    const create = vi.fn(() => "blob:y");
+    Object.assign(URL, { createObjectURL: create, revokeObjectURL: vi.fn() });
+    showReport({ username: "u", now });
+    expect(text()).toContain("연속 학습 3일");
+    expect(text()).toContain("proverb 초보"); // 30번 한 번에 맞힘: 10번 단계(초보), 달인은 50번부터
+    btn("보호자 요약").click();
+    expect(text()).toContain("30문제");
+    btn("기록 CSV").click();
+    expect(create).toHaveBeenCalled();
+    btn("쉬는 알림").click();
+    expect(localStorage.getItem("pkr_edu_time_limit")).toBe("30");
+    expect(text()).toContain("쉬는 알림 30분");
+  });
+  it("너무 빠른 정답이 연달아 이어지면 안내를 보여 준다", () => {
+    const now = Date.now();
+    for (let i = 0; i < 6; i++) {
+      recordAttempt("u", {
+        at: now - 100 + i,
+        subject: "math",
+        kind: "gugu",
+        level: 1,
+        perfect: true,
+        misses: 0,
+        hints: 0,
+        ms: 300,
+      });
+    }
+    showReport({ username: "u", now });
+    expect(text()).toContain("너무 빠른 정답이 6번 연속");
   });
 });

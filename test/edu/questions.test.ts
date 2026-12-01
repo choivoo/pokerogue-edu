@@ -338,3 +338,38 @@ describe("난이도", () => {
     expect(termIndex(6, 2)).toBe(11);
   });
 });
+
+describe("복습 출제 (오답 복습)", () => {
+  it("복습할 유형이 있으면 그 유형이 크게 늘어나고, 없으면 평소와 같다", () => {
+    const base = { subject: "kor" as const, grade: 5, semester: 1, difficulty: "normal" as const, wave: 10 };
+    const count = (reviewKinds?: string[]) => {
+      const rng = seeded(11);
+      let n = 0;
+      for (let i = 0; i < 200; i++) {
+        if (pickQuestion({ ...base, rng, reviewKinds }).kind === "proverb") {
+          n++;
+        }
+      }
+      return n;
+    };
+    const kinds = new Set<string>();
+    const r = seeded(3);
+    for (let i = 0; i < 300; i++) {
+      kinds.add(pickQuestion({ ...base, rng: r }).kind);
+    }
+    expect(kinds.has("proverb")).toBe(true);
+    expect(count(["proverb"])).toBeGreaterThan(count() + 40);
+  });
+  it("없는 유형을 복습하라고 해도 평소처럼 문제를 낸다", () => {
+    const q = pickQuestion({
+      subject: "math",
+      grade: 3,
+      semester: 1,
+      difficulty: "easy",
+      wave: 3,
+      rng: seeded(5),
+      reviewKinds: ["nope"],
+    });
+    expect(q.prompt.length).toBeGreaterThan(3);
+  });
+});

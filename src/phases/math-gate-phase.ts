@@ -6,7 +6,8 @@ import { seededRng } from "#app/edu/coop/coop-rules";
 import { coopSession, isCoopActive } from "#app/edu/coop/coop-session";
 import { showCoopChoice, showCoopWait } from "#app/edu/coop/coop-ui";
 import { DIFFICULTY_RULES, pointsFor } from "#app/edu/difficulty";
-import { recordAttempt } from "#app/edu/learn/history";
+import { loadAttempts, recordAttempt } from "#app/edu/learn/history";
+import { buildReviewQueue, dueNow } from "#app/edu/learn/review";
 import { getActiveProfile, type LearnerProfile, setActiveProfile } from "#app/edu/profile";
 import { submitSolve } from "#app/edu/ranking";
 import { pickQuestion } from "#app/edu/select";
@@ -174,6 +175,10 @@ export class MathGatePhase extends Phase {
             names,
             unit: profile.unit,
             units: profile.units,
+            // 틀렸던 유형은 1·3·7일 뒤에 다시 낸다 (이 기기의 풀이 기록 기준)
+            reviewKinds: dueNow(buildReviewQueue(loadAttempts(user)))
+              .filter(d => d.subject === profile.subject)
+              .map(d => d.kind),
           }),
         scoreFor: ({ level, perfect }) =>
           pointsFor(level, profile.difficulty, perfect, mathGateState.streak + (perfect ? 1 : 0)),

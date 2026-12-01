@@ -2,10 +2,15 @@
  * 내 학습 리포트 화면: 이번 주 풀이 · 정확도와 속도 · 약한 유형 · 오늘 복습할 유형 · 난이도 제안,
  * 그리고 백업 내려받기 / 불러오기 / 이 기기의 내 학습 데이터 지우기.
  */
+
 import { applyA11y, loadA11y, nextFontScale, saveA11y } from "#app/edu/care/a11y-store";
+import { guardianReport, toCsv } from "#app/edu/care/care";
+import { loadLimit, nextLimit, saveLimit } from "#app/edu/care/rest-timer";
+import { attendanceStreak, streakDayBonus, titleFor } from "#app/edu/game/rules";
 import { makeBackup, parseBackup } from "#app/edu/infra/backup";
+import { assessRecent } from "#app/edu/infra/cheat";
 import { eraseLocalData } from "#app/edu/infra/erase";
-import { speedAndAccuracy, weakest } from "#app/edu/learn/analysis";
+import { byKind, speedAndAccuracy, weakest } from "#app/edu/learn/analysis";
 import { loadAttempts } from "#app/edu/learn/history";
 import { buildReviewQueue, dueNow } from "#app/edu/learn/review";
 import { recommendGrade, weekProgress } from "#app/edu/learn/tuning";
@@ -38,6 +43,26 @@ export function showReport(opts: { username: string; now?: number }): void {
   const weak = weakest(attempts);
   const due = dueNow(buildReviewQueue(attempts), now);
 
+  // 칭호: 유형마다 한 번에 맞힌 횟수로
+  const titles = byKind(attempts)
+    .map(k => titleFor(k.kind, Math.round(k.perfectRate * k.tries)))
+    .filter((t): t is string => !!t);
+  // 연속 학습일: 풀이 기록이 있는 날짜로 센다
+  const day = (t: number) => {
+    const d = new Date(t);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  const days = attendanceStreak(
+    attempts.map(a => day(a.at)),
+    day(now),
+  );
+  // 너무 빠른 정답이 이어지면 안내만 한다 (벌점·차단 없음). 문제 길이는 모르므로 보통 길이(40자)로 본다.
+  const cheat = assessRecent(
+    attempts.filter(a => a.ms > 0).map(a => ({ promptLength: 40, ms: a.ms, correct: a.perfect })),
+  );
+  const weekStart = now - 7 * 86_400_000;
+  const weekRows = attempts.filter(a => a.at >= weekStart);
+
   const root = el("div", { attrs: { id: REPORT_OVERLAY_ID, role: "dialog", "aria-modal": "true" } });
   root.appendChild(el("style", { text: CSS }));
   const card = el("div", { class: "ek-card" });
@@ -67,6 +92,18 @@ export function showReport(opts: { username: string; now?: number }): void {
       sa.avgMs ? `  평균 ${(sa.avgMs / 1000).toFixed(1)}초` : "",
     ),
     el("div", { class: "rp-line", text: ADVICE[recommendGrade(attempts)] }),
+    el(
+      "div",
+      { class: "rp-line" },
+      "연속 학습 ",
+      el("b", { text: `${days}일` }),
+      days > 0 ? ` 🔥 (보너스 +${streakDayBonus(days)})` : "",
+    ),
+    el("div", {
+      class: "rp-line",
+      text: titles.length > 0 ? `칭호: ${titles.join(" · ")}` : "칭호: 한 유형을 10번 한 번에 맞히면 첫 칭호를 얻어요.",
+    }),
+    cheat.suspicious ? el("div", { class: "ek-note", text: `⚠ ${cheat.reason} 문제를 천천히 읽고 풀어 봐요.` }) : "",
     el("div", { class: "ek-h", text: "더 연습하면 좋은 유형" }),
     list(
       weak.map(w => `${w.kind} — 한 번에 맞힌 비율 ${Math.round(w.perfectRate * 100)}% (${w.tries}번 풀었어요)`),
@@ -118,6 +155,50 @@ export function showReport(opts: { username: string; now?: number }): void {
   const importBtn = el("button", { class: "ghost", text: "백업 불러오기", attrs: { type: "button" } });
   importBtn.addEventListener("click", () => file.click());
 
+  const csvBtn = el("button", { class: "ghost", text: "기록 CSV", attrs: { type: "button" } });
+  csvBtn.addEventListener("click", () => {
+    const csv = toCsv(
+      ["날짜", "과목", "유형", "수준", "한 번에 정답", "오답 수", "힌트", "걸린 시간(초)"],
+      attempts.map(a => [
+        day(a.at),
+        a.subject,
+        a.kind,
+        a.level,
+        a.perfect ? "예" : "아니오",
+        a.misses,
+        a.hints,
+        Math.round(a.ms / 1000),
+      ]),
+    );
+    const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: "text/csv" }));
+    const a = el("a", { attrs: { href: url, download: "pokerogue-edu-records.csv" } });
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    setMsg("풀이 기록을 CSV로 저장했어요.");
+  });
+  const guardianBtn = el("button", { class: "ghost", text: "보호자 요약 보기", attrs: { type: "button" } });
+  const guardianBox = el("pre", { class: "ek-note" });
+  guardianBox.style.whiteSpace = "pre-wrap";
+  guardianBtn.addEventListener("click", () => {
+    guardianBox.textContent = guardianReport({
+      solved: weekRows.length,
+      perfect: weekRows.filter(a => a.perfect).length,
+      days: new Set(weekRows.map(a => day(a.at))).size,
+      weakKinds: weak.map(w => w.kind),
+    });
+  });
+  let limit = loadLimit();
+  const limitBtn = el("button", { class: "ghost", text: "", attrs: { type: "button" } });
+  const limitLabel = () => (limit === 0 ? "쉬는 알림 꺼짐" : `쉬는 알림 ${limit}분`);
+  limitBtn.textContent = limitLabel();
+  limitBtn.addEventListener("click", () => {
+    limit = nextLimit(limit);
+    saveLimit(limit);
+    limitBtn.textContent = limitLabel();
+  });
+
   let armed = false;
   const eraseBtn = el("button", { class: "ghost", text: "내 학습 데이터 지우기", attrs: { type: "button" } });
   eraseBtn.addEventListener("click", () => {
@@ -168,9 +249,11 @@ export function showReport(opts: { username: string; now?: number }): void {
   close.addEventListener("click", finish);
 
   const row = el("div", { class: "ek-row grow" }, exportBtn, importBtn, eraseBtn);
-  const a11yRow = el("div", { class: "ek-row grow" }, fontBtn, contrastBtn);
+  const a11yRow = el("div", { class: "ek-row grow" }, fontBtn, contrastBtn, limitBtn);
+  const shareRow = el("div", { class: "ek-row grow" }, csvBtn, guardianBtn);
+  shareRow.style.marginTop = "calc(8 * var(--s))";
   a11yRow.style.marginTop = "calc(8 * var(--s))";
   row.style.marginTop = "calc(12 * var(--s))";
-  card.append(a11yRow, row, file, msg, el("div", { class: "ek-row" }, close));
+  card.append(a11yRow, shareRow, guardianBox, row, file, msg, el("div", { class: "ek-row" }, close));
   document.body.appendChild(root);
 }
