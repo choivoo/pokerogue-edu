@@ -1,4 +1,5 @@
 import { DAILY_BOSS_LEVEL } from "#app/constants";
+import { eventBuff } from "#app/edu/event/client";
 import type { GameMode } from "#app/game-mode";
 import { globalScene } from "#app/global-scene";
 import { settings } from "#app/global-settings-manager";
@@ -217,6 +218,7 @@ export class Battle {
     if (globalScene.arena.getTag(ArenaTagType.HAPPY_HOUR)) {
       moneyAmount.value *= 2;
     }
+    moneyAmount.value = Math.floor(moneyAmount.value * eventBuff("money"));
 
     globalScene.addMoney(moneyAmount.value);
 

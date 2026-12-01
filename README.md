@@ -294,6 +294,7 @@ Discord/Google 로그인, 커뮤니티 메뉴 등 **외부로 나가는 링크�
 5. **Actions 탭 → 배포 워크플로 → Run workflow** 로 다시 배포하면 서버가 켜집니다.
 
 6. (1.2.0, 선택) **계정 삭제 · 교사 권한 · 칭찬 문구**를 쓰려면 같은 SQL Editor 에서 [`supabase/extras.sql`](supabase/extras.sql) 전체를 한 번 더 **Run** 합니다. (`schema.sql` 을 먼저 실행한 뒤에, 두 번 실행해도 안전해요)
+7. (1.2.1, 선택) **주간 자동 이벤트(ADMIN ABUSE)** 를 쓰려면 [`supabase/event.sql`](supabase/event.sql) 을 Run 한 뒤 `select public.edu_event_set_enabled(true);` 로 켭니다(기본은 꺼짐). 운영법과 아직 되지 않은 것은 [`docs/1.2.1-ADMIN-ABUSE-운영-매뉴얼.md`](docs/1.2.1-ADMIN-ABUSE-운영-매뉴얼.md).
 
 #### 동시 접속자 보기 (운영자만)
 `extras.sql` 을 실행하면 SQL Editor 에서 `select * from public.edu_admin_online();` 로 **지금 접속 중인 사람**(최근 3분)을, `select public.edu_admin_stats();` 로 접속 요약 숫자를 볼 수 있어요. 학생 화면은 이 함수를 부를 수 없게 막혀 있어요. 자세한 설명은 [`docs/관리자-접속현황.md`](docs/관리자-접속현황.md).

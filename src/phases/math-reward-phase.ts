@@ -1,6 +1,7 @@
 import { coopDecision, coopRewardOwner, getCoopBattle } from "#app/edu/coop/coop-battle";
 import { extraChances, scaleReward, seededRng } from "#app/edu/coop/coop-rules";
 import { showCoopWait } from "#app/edu/coop/coop-ui";
+import { eventBuff } from "#app/edu/event/client";
 import { audioManager } from "#app/global-audio-manager";
 import { globalScene } from "#app/global-scene";
 import { type RewardCard, type RewardMode, showRewardScreen } from "#app/math/math-reward-ui";
@@ -33,11 +34,16 @@ const BALL_ICONS: Record<number, string> = {
 
 const iconUrl = (icon: string) => `./images/items/${icon}.png`;
 
+/** 이벤트 학습 보상 배율: 협동 배율까지 합쳐 4배를 넘지 않게 한다 */
+export function eventLearnMultiplier(multiplier: number): number {
+  return Math.min(multiplier * eventBuff("learn"), Math.max(multiplier, 4));
+}
+
 function moneyAmount(multiplier: number): number {
   try {
-    return globalScene.getWaveMoneyAmount(multiplier);
+    return globalScene.getWaveMoneyAmount(eventLearnMultiplier(multiplier));
   } catch {
-    return 100 * multiplier;
+    return 100 * eventLearnMultiplier(multiplier);
   }
 }
 
