@@ -44,22 +44,24 @@ describe("오늘의 도전", () => {
     const c = buildDailySet(profile, "2026-12-04").map(x => x.q.prompt);
     expect(a).toEqual(b);
     expect(a).not.toEqual(c);
-    expect(a).toHaveLength(6);
+    expect(a).toHaveLength(7);
   });
-  it("구성: 일반 2 + 과학 + 사회 + 서술형 2단계, 일반만 풀이 기록 대상", () => {
+  it("구성: 일반 2 + 과학 + 사회 + 영어 듣기 + 서술형 2단계, 일반만 풀이 기록 대상", () => {
     const set = buildDailySet(profile, "2026-12-03");
-    expect(set.map(x => x.regular)).toEqual([true, true, false, false, false, false]);
+    expect(set.map(x => x.regular)).toEqual([true, true, false, false, false, false, false]);
     expect(set[2].q.category).toBe("과학");
     expect(set[3].q.category).toBe("사회");
-    expect(set[4].q.category).toBe("서술형");
-    expect(set[5].q.prompt).toContain("[2단계]");
+    expect(set[4].q.category).toBe("듣기");
+    expect(set[4].q.speak).toBeTruthy();
+    expect(set[5].q.category).toBe("서술형");
+    expect(set[6].q.prompt).toContain("[2단계]");
   });
   it("끝까지 풀면 기록·학습 포인트·완료 표시가 남고, 같은 날 다시 하면 막힌다", async () => {
     const { show, asked } = fakeShow(true);
     const r = await runDaily({ username: "u", profile, show, now: NOW });
-    expect(r).toEqual({ status: "done", total: 6, correct: 6 });
-    expect(asked).toHaveLength(6);
-    expect(loadDaily("u")).toEqual({ date: todayKey(NOW), total: 6, correct: 6 });
+    expect(r).toEqual({ status: "done", total: 7, correct: 7 });
+    expect(asked).toHaveLength(7);
+    expect(loadDaily("u")).toEqual({ date: todayKey(NOW), total: 7, correct: 7 });
     expect(loadAttempts("u")).toHaveLength(2); // 일반 문제 2개만
     expect(loadWallet("u").points).toBeGreaterThan(0);
     const again = fakeShow();

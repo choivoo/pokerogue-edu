@@ -1,3 +1,5 @@
+import { SESSION_ID_COOKIE_NAME } from "#app/constants";
+import { backend } from "#app/edu/backend";
 import { loadAttempts, recordAttempt } from "#app/edu/learn/history";
 import { REPORT_OVERLAY_ID, showReport } from "#app/edu/learn/report-ui";
 import { saveProfile } from "#app/edu/profile";
@@ -158,7 +160,37 @@ describe("학습 리포트 화면", () => {
     expect(text()).toContain("먼저 학습 설정을 저장해 주세요");
     btn("다시 도전권").click();
     expect(text()).toContain("오늘의 도전을 먼저 해 주세요");
-    btn("우리 반 현황").click();
+    btn("우리 반").click();
     expect(text()).toContain("먼저 학습 설정을 저장해 주세요");
+  });
+  it("서버 계정 삭제: 두 번 눌러야 하고, 서버가 없으면 안내만 한다", async () => {
+    showReport({ username: "u" });
+    btn("서버 계정 삭제").click();
+    expect(btn("비밀번호 입력 후").textContent).toContain("영구 삭제");
+    btn("비밀번호 입력 후").click();
+    await vi.waitFor(() => expect(text()).toContain("서버가 연결되어 있지 않아요"));
+  });
+  it("서버 계정 삭제가 성공하면 이 기기의 기록도 함께 지운다", async () => {
+    recordAttempt("u", { at: 1, subject: "math", kind: "a", level: 1, perfect: true, misses: 0, hints: 0, ms: 1 });
+    const real = { fetch: backend.fetch, url: backend.url, key: backend.key };
+    backend.url = () => "https://example.supabase.co";
+    backend.key = () => "k".repeat(40);
+    backend.fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ ok: true }) });
+    document.cookie = `${SESSION_ID_COOKIE_NAME}=tok; path=/`;
+    try {
+      showReport({ username: "u" });
+      btn("서버 계정 삭제").click();
+      document.querySelector<HTMLInputElement>(`#${REPORT_OVERLAY_ID} input[type=password]`)!.value = "pw1234";
+      btn("비밀번호 입력 후").click();
+      await vi.waitFor(() => expect(text()).toContain("서버 계정과 랭킹 기록을 모두 지웠어요"));
+      expect(loadAttempts("u")).toHaveLength(0);
+      const body = JSON.parse(
+        ((backend.fetch as ReturnType<typeof vi.fn>).mock.calls.at(-1)![1] as RequestInit).body as string,
+      );
+      expect(body).toEqual({ p_token: "tok", p_password: "pw1234" });
+    } finally {
+      Object.assign(backend, real);
+      document.cookie = `${SESSION_ID_COOKIE_NAME}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
+    }
   });
 });

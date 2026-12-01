@@ -3,6 +3,8 @@
  * 게임 폰트(emerald)와 포켓몬 에메랄드풍 창 디자인을 사용하고, 키보드·마우스·터치를 모두 지원한다.
  */
 
+import { loadA11y } from "#app/edu/care/a11y-store";
+import { canSpeak, speak } from "#app/edu/care/speech";
 import type { DifficultyRule } from "#app/edu/difficulty";
 import { checkQuestionAnswer, type Question } from "#app/edu/question";
 import { ratioToQuestion } from "#app/edu/select";
@@ -73,6 +75,7 @@ const CSS = `
 #${OVERLAY_ID} .mg-tag .star{color:#f8d030}
 #${OVERLAY_ID} .mg-tag.streak{background:#b04818}
 #${OVERLAY_ID} .mg-tag.cat{background:#2a7a58}
+#${OVERLAY_ID} .mg-speak{font-size:calc(34 * var(--s) * var(--f));min-height:calc(54 * var(--s));padding:0 calc(10 * var(--s));border:0;border-radius:calc(8 * var(--s));background:#4858a0;color:#fff;cursor:pointer;vertical-align:middle}
 #${OVERLAY_ID} .mg-q.long{font-size:calc(34 * var(--s) * var(--f))}
 #${OVERLAY_ID} .mg-q{white-space:pre-line;font-size:calc(42 * var(--s) * var(--f));line-height:1.15;color:#303030;background:#f8f8f8;
   border:calc(5 * var(--s)) solid #d8a848;border-radius:calc(10 * var(--s));padding:calc(12 * var(--s));margin:calc(8 * var(--s)) 0 calc(10 * var(--s));
@@ -301,6 +304,20 @@ export function showMathGate(opts: MathGateOptions): Promise<MathGateResult> {
       const q = $(".mg-q");
       q.classList.toggle("long", problem.prompt.split("\n").length > 4);
       q.replaceChildren(richText(problem.prompt));
+      // 읽어 주기: 듣기 문제는 자동으로, 그 밖에는 버튼(또는 설정의 자동 읽기)으로
+      const speakText = problem.speak ?? problem.prompt;
+      if (canSpeak()) {
+        const sb = document.createElement("button");
+        sb.type = "button";
+        sb.className = "mg-speak";
+        sb.textContent = "🔊";
+        sb.setAttribute("aria-label", "문제 읽어 주기");
+        sb.addEventListener("click", () => speak(speakText, problem.speak ? "en-US" : undefined));
+        q.append(" ", sb);
+        if (problem.speak || loadA11y().autoRead) {
+          speak(speakText, problem.speak ? "en-US" : undefined);
+        }
+      }
       const box = $(".mg-choices");
       const choice = isChoice();
       box.classList.toggle("hidden", !choice);

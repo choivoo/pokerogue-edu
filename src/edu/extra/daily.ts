@@ -1,9 +1,9 @@
 /**
- * 오늘의 도전 (#35, #4): 날짜마다 정해진 문제 세트(일반 2 + 과학 1 + 사회 1 + 서술형 2단계).
+ * 오늘의 도전 (#35, #4): 날짜마다 정해진 문제 세트(일반 2 + 과학 1 + 사회 1 + 영어 듣기 1 + 서술형 2단계).
  * 같은 날·같은 학년·과목이면 누구나 같은 문제를 푼다. 하루에 한 번이고, 학습 포인트로 다시 도전권을 살 수 있다.
  */
 import { DIFFICULTY_RULES } from "#app/edu/difficulty";
-import { multiStep, scienceQuestion, socialQuestion } from "#app/edu/extra/bank";
+import { listeningQuestion, multiStep, scienceQuestion, socialQuestion } from "#app/edu/extra/bank";
 import { dailySeed } from "#app/edu/game/rules";
 import { buy, RETRY_COST, rewardSolve } from "#app/edu/game/wallet";
 import { recordAttempt } from "#app/edu/learn/history";
@@ -76,6 +76,7 @@ export function buildDailySet(
     { q: regular(), regular: true },
     { q: scienceQuestion(rng), regular: false },
     { q: socialQuestion(rng), regular: false },
+    { q: listeningQuestion(rng), regular: false },
     ...multiStep(rng).map(q => ({ q, regular: false })),
   ];
 }
@@ -113,7 +114,7 @@ export async function runDaily(opts: {
     });
     streak = r.perfect ? streak + 1 : 0;
     correct += r.perfect ? 1 : 0;
-    rewardSolve(username, r.perfect, q.level, streak);
+    rewardSolve(username, r.perfect, q.level, streak, Date.now() - started);
     if (regular) {
       recordAttempt(username, {
         at: Date.now(),

@@ -46,7 +46,7 @@ describe("교사용 반 현황", () => {
   });
 });
 
-describe("교사용 반 현황 화면", () => {
+describe("우리 반 화면", () => {
   afterEach(() => {
     document.body.innerHTML = "";
     window.dispatchEvent(new KeyboardEvent("keydown", { key: "a" }));
@@ -57,20 +57,64 @@ describe("교사용 반 현황 화면", () => {
     className: "1",
     school: { code: "x", name: "시험초", region: "서울" },
   };
-  it("표와 합계를 보여 주고 CSV 버튼이 켜진다", async () => {
-    await showClassView({ profile, load: async s => [row("a", s, 1)] });
-    const text = document.getElementById(CLASS_OVERLAY_ID)!.textContent!;
-    expect(text).toContain("별1");
-    expect(text).toContain("학생 1명");
-    const csvBtn = [...document.querySelectorAll<HTMLButtonElement>(`#${CLASS_OVERLAY_ID} button`)].find(b =>
-      b.textContent?.includes("CSV"),
-    )!;
-    expect(csvBtn.disabled).toBe(false);
+  const U1 = "11111111-1111-1111-1111-111111111111";
+  const U2 = "22222222-2222-2222-2222-222222222222";
+  const text = () => document.getElementById(CLASS_OVERLAY_ID)!.textContent!;
+  const buttons = () => [...document.querySelectorAll<HTMLButtonElement>(`#${CLASS_OVERLAY_ID} button`)];
+
+  it("학생: 표와 합계, 친구에게 칭찬 보내기(나에게는 없음), CSV는 없다", async () => {
+    const praise = vi.fn().mockResolvedValue({ ok: true });
+    await showClassView({
+      profile,
+      myUid: U1,
+      load: async s => [row(U1, s, 1), row(U2, s, 2)],
+      teacherRows: async () => null,
+      praise,
+    });
+    expect(text()).toContain("별2");
+    expect(text()).toContain("학생 2명");
+    expect(buttons().filter(b => b.textContent?.includes("보내기"))).toHaveLength(1);
+    expect(buttons().find(b => b.textContent?.includes("CSV"))!.style.display).toBe("none");
+    buttons()
+      .find(b => b.textContent?.includes("보내기"))!
+      .click();
+    await vi.waitFor(() => expect(praise).toHaveBeenCalledWith(U2, 0));
+    await vi.waitFor(() => expect(text()).toContain("응원을 보냈어요"));
+  });
+  it("학생: 서버가 거절하면 이유를 쉬운 말로 보여 준다", async () => {
+    await showClassView({
+      profile,
+      myUid: U1,
+      load: async s => [row(U2, s, 2)],
+      teacherRows: async () => null,
+      praise: vi.fn().mockResolvedValue({ ok: false, error: "too many for this friend" }),
+    });
+    buttons()
+      .find(b => b.textContent?.includes("보내기"))!
+      .click();
+    await vi.waitFor(() => expect(text()).toContain("하루 3번까지"));
+  });
+  it("교사: 서버가 준 학급 기록으로 표를 만들고, CSV와 별명 지우기가 켜지며 칭찬 보내기는 없다", async () => {
+    const clear = vi.fn().mockResolvedValue({ ok: true });
+    await showClassView({
+      profile,
+      myUid: "teacher",
+      load: vi.fn(),
+      teacherRows: async () => [row(U1, "math", 1), row(U2, "math", 2)],
+      clear,
+    });
+    expect(text()).toContain("(교사)");
+    expect(buttons().find(b => b.textContent?.includes("CSV"))!.style.display).toBe("");
+    expect(buttons().filter(b => b.textContent?.includes("보내기"))).toHaveLength(0);
+    const clears = buttons().filter(b => b.textContent?.includes("별명 지우기"));
+    expect(clears).toHaveLength(2);
+    clears[1].click();
+    await vi.waitFor(() => expect(clear).toHaveBeenCalledWith(U2));
   });
   it("학생이 없으면 안내, 서버 오류면 안내(오류로 멈추지 않음)", async () => {
-    await showClassView({ profile, load: async () => [] });
-    expect(document.getElementById(CLASS_OVERLAY_ID)!.textContent).toContain("아직 랭킹에 참여한 학생이 없어요");
-    await showClassView({ profile, load: vi.fn().mockRejectedValue(new Error("x")) });
-    expect(document.getElementById(CLASS_OVERLAY_ID)!.textContent).toContain("서버에 연결하지 못했어요");
+    await showClassView({ profile, load: async () => [], teacherRows: async () => null });
+    expect(text()).toContain("아직 랭킹에 참여한 학생이 없어요");
+    await showClassView({ profile, load: vi.fn().mockRejectedValue(new Error("x")), teacherRows: async () => null });
+    expect(text()).toContain("서버에 연결하지 못했어요");
   });
 });

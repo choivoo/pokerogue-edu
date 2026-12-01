@@ -105,7 +105,9 @@ describe("관문 ↔ 학습 설정 · 점수 · 랭킹", () => {
     });
     expect(attempts[0].ms).toBeGreaterThanOrEqual(0);
     // 학습 포인트(지갑): 한 번에 맞힘 2 × 수준 3 = 6점 (콤보는 3연속부터)
-    expect(loadWallet(currentUsername()).points).toBe(6);
+    // (빨리 맞히면 속도 보너스 +3 이 붙을 수 있어서 6~9점)
+    expect(loadWallet(currentUsername()).points).toBeGreaterThanOrEqual(6);
+    expect(loadWallet(currentUsername()).points).toBeLessThanOrEqual(9);
     expect(loadStats(currentUsername()).math.points).toBe(0);
     // 랭킹 서버에 올라갔다 (서버 함수 edu_submit_solve)
     await vi.waitFor(() => expect(post).toHaveBeenCalled(), { timeout: 5000 });

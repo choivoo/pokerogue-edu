@@ -28,6 +28,8 @@ export interface Question {
   unit: string;
   hint: string;
   explanation: string;
+  /** 듣기 문제: 이 글을 소리로 들려주고(자동 재생), 화면에는 숨긴다 */
+  speak?: string | undefined;
 }
 
 export interface QuestionBase {

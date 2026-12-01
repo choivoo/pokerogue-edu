@@ -227,7 +227,7 @@ export class MathGatePhase extends Phase {
           ms: Date.now() - startedAt,
         });
         // 학습 포인트(이 기기 지갑, 랭킹 점수와 별개): 연속 정답 콤보가 붙는다
-        rewardSolve(user, result.perfect, result.level, mathGateState.streak);
+        rewardSolve(user, result.perfect, result.level, mathGateState.streak, Date.now() - startedAt);
         // 랭킹 서버에 올린다 (실패해도 게임은 계속된다)
         void submitSolve(user, profile, {
           subject: profile.subject,

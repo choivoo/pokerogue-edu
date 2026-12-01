@@ -10,7 +10,7 @@ import {
   streakDayBonus,
   titleFor,
 } from "#app/edu/game/rules";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 describe("3단계 규칙", () => {
   it("콤보 배율", () => {
@@ -47,5 +47,26 @@ describe("3단계 규칙", () => {
     expect(guaranteedReward(5, 0)).toBe(false);
     expect(previewOdds({ a: 1, b: 3 })).toEqual({ a: 25, b: 75 });
     expect(previewOdds({ a: 0 })).toEqual({ a: 0 });
+  });
+});
+
+import { loadWallet, rewardSolve } from "#app/edu/game/wallet";
+
+describe("학습 포인트 보상 (콤보 + 속도)", () => {
+  it("빨리 맞히면 보너스, 느리거나 틀리면 없다", () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+    });
+    try {
+      expect(rewardSolve("u", true, 2, 1, 5000).points).toBe(4 + 3); // 2×수준2 + 속도 3
+      expect(rewardSolve("u", true, 2, 1, 40_000).points).toBe(7 + 4); // 느림: 보너스 없음
+      expect(rewardSolve("u", false, 2, 1, 1000).points).toBe(11 + 2); // 틀림: 속도 보너스 없음
+      expect(rewardSolve("u", true, 2, 5, 0).points).toBe(13 + Math.round(4 * 1.3)); // 5연속 콤보 ×1.3
+      expect(loadWallet("u").points).toBe(13 + 5);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
