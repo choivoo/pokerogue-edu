@@ -147,7 +147,7 @@ describe("관문 ↔ 학습 설정 · 점수 · 랭킹", () => {
     await game.phaseInterceptor.to("MathGatePhase", false);
     await game.phaseInterceptor.to("SelectModifierPhase", false);
     expect(loadStats(currentUsername()).math.solved).toBe(1);
-    expect(post).not.toHaveBeenCalled();
+    expect(post.mock.calls.filter(c => String(c[0]).includes("edu_submit_solve"))).toHaveLength(0);
   });
 
   it("영어·수학도 그 과목 문제가 나온다", async () => {

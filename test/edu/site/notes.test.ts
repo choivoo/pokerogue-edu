@@ -71,3 +71,14 @@ describe("세계관 페이지와 설치 정보(PWA)", () => {
     expect(s).toContain("world.html");
   });
 });
+
+describe("오프라인 캐시 조립", () => {
+  it("조립 스크립트가 서비스 워커를 만들고 등록 코드(와 ?nosw 끄기)를 넣는다", () => {
+    const s = readFileSync("scripts/pages/assemble-site.mjs", "utf8");
+    expect(s).toContain('"sw.js"');
+    expect(s).toContain("serviceWorker.register('./sw.js')");
+    expect(s).toContain("nosw");
+    expect(s).toContain("__BUILD_ID__");
+    expect(readFileSync("scripts/pages/sw.js", "utf8")).toContain("__BUILD_ID__");
+  });
+});
