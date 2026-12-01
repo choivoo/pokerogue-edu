@@ -110,8 +110,13 @@ describe("관문 ↔ 학습 설정 · 점수 · 랭킹", () => {
     expect(loadWallet(currentUsername()).points).toBeLessThanOrEqual(9);
     expect(loadStats(currentUsername()).math.points).toBe(0);
     // 랭킹 서버에 올라갔다 (서버 함수 edu_submit_solve)
-    await vi.waitFor(() => expect(post).toHaveBeenCalled(), { timeout: 5000 });
-    const [url, init] = post.mock.calls[0] as [string, RequestInit];
+    // (다른 시험 파일이 남긴 협동 폴링 등이 같은 fetch 로 먼저 들어올 수 있어서, 첫 호출이 아니라 이 함수의 호출을 찾는다)
+    const submitCall = () =>
+      post.mock.calls.find(c => String(c[0]).endsWith("/rest/v1/rpc/edu_submit_solve")) as
+        | [string, RequestInit]
+        | undefined;
+    await vi.waitFor(() => expect(submitCall()).toBeDefined(), { timeout: 5000 });
+    const [url, init] = submitCall()!;
     expect(url).toBe("https://example.supabase.co/rest/v1/rpc/edu_submit_solve");
     expect(JSON.parse(init.body as string)).toMatchObject({
       p_subject: "kor",

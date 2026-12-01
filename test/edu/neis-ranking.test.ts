@@ -170,18 +170,20 @@ describe("랭킹", () => {
     const fn = vi.fn().mockResolvedValue({ ok: true, json: async () => [] });
     rankingHooks.fetch = fn;
     await fetchRanking("class", profile, "kor");
-    const q1 = new URL(fn.mock.calls[0][0] as string).searchParams;
+    // (다른 시험 파일이 남긴 협동 폴링이 같은 fetch 로 섞여 들어올 수 있어서 순위표 요청만 골라 본다)
+    const scoreCalls = () => fn.mock.calls.filter(c => String(c[0]).includes("/rest/v1/scores?"));
+    const q1 = new URL(scoreCalls()[0][0] as string).searchParams;
     expect(q1.get("subject")).toBe("eq.kor");
     expect(q1.get("school_code")).toBe("eq.T10:1234567");
     expect(q1.get("grade")).toBe("eq.6");
     expect(q1.get("class_name")).toBe("eq.여울반");
     expect(q1.get("order")).toBe("points.desc");
     await fetchRanking("grade", profile, "math");
-    const q2 = new URL(fn.mock.calls[1][0] as string).searchParams;
+    const q2 = new URL(scoreCalls()[1][0] as string).searchParams;
     expect(q2.get("grade")).toBe("eq.6");
     expect(q2.has("class_name")).toBe(false);
     await fetchRanking("school", profile, "math");
-    const q3 = new URL(fn.mock.calls[2][0] as string).searchParams;
+    const q3 = new URL(scoreCalls()[2][0] as string).searchParams;
     expect(q3.has("grade")).toBe(false);
     expect(q3.get("school_code")).toBe("eq.T10:1234567");
   });
