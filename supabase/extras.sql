@@ -496,6 +496,82 @@ as $$
 $$;
 -- #endregion
 
+-- #region 접속 현황 (관리자용): 클라이언트가 1분마다 보내는 "살아 있음" 신호로 지금 접속 중인 사람을 센다
+alter table public.edu_users add column if not exists last_seen_at timestamptz;
+
+-- 학생 화면이 부른다: 로그인한 본인의 마지막 접속 시각만 갱신한다 (30초 안에 또 오면 무시)
+create or replace function public.edu_heartbeat(p_token text)
+returns json
+language plpgsql
+security definer
+set search_path = public, extensions
+as $$
+declare
+  v_id uuid := public.edu_user_from_token(p_token);
+begin
+  if v_id is null then
+    return json_build_object('ok', false, 'error', 'session not found');
+  end if;
+  update public.edu_users set last_seen_at = now()
+   where id = v_id and (last_seen_at is null or last_seen_at < now() - interval '30 seconds');
+  return json_build_object('ok', true);
+end $$;
+
+-- 관리자 전용: 최근 N분(기본 3분) 안에 신호를 보낸 사람 목록. SQL Editor 에서만 부른다.
+--   select * from public.edu_admin_online();      -- 최근 3분
+--   select * from public.edu_admin_online(10);    -- 최근 10분
+create or replace function public.edu_admin_online(p_minutes int default 3)
+returns table (
+  username     text,
+  school       text,
+  grade        text,
+  class_name   text,
+  student_no   text,
+  nickname     text,
+  last_seen_at timestamptz,
+  seconds_ago  int
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select u.username,
+         u.profile #>> '{school,name}',
+         u.profile ->> 'grade',
+         u.profile ->> 'className',
+         u.profile ->> 'studentNo',
+         u.profile ->> 'nickname',
+         u.last_seen_at,
+         extract(epoch from (now() - u.last_seen_at))::int
+    from public.edu_users u
+   where u.last_seen_at > now() - make_interval(mins => greatest(1, least(coalesce(p_minutes, 3), 1440)))
+   order by u.last_seen_at desc
+$$;
+
+-- 관리자 전용: 접속 요약 숫자 (이름 없음)
+--   select public.edu_admin_stats();
+create or replace function public.edu_admin_stats()
+returns json
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select json_build_object(
+    'online_3min',  (select count(*) from public.edu_users where last_seen_at > now() - interval '3 minutes'),
+    'online_10min', (select count(*) from public.edu_users where last_seen_at > now() - interval '10 minutes'),
+    'active_24h',   (select count(*) from public.edu_users where last_seen_at > now() - interval '24 hours'),
+    'active_7d',    (select count(*) from public.edu_users where last_seen_at > now() - interval '7 days'),
+    'total_users',  (select count(*) from public.edu_users),
+    'checked_at',   now())
+$$;
+
+-- 관리자 함수는 학생(anon)·로그인 사용자(authenticated) 가 부를 수 없게 막는다 (이름·학교·반 정보가 들어 있다)
+revoke all on function public.edu_admin_online(int) from public, anon, authenticated;
+revoke all on function public.edu_admin_stats() from public, anon, authenticated;
+-- #endregion
+
 -- #region 실행 권한
 do $$
 declare
@@ -503,7 +579,7 @@ declare
 begin
   foreach fn in array array[
     'edu_delete_account(text,text)', 'edu_teacher_classes(text)', 'edu_class_report(text,text,int,text)',
-    'edu_teacher_clear_nickname(text,text)', 'edu_send_praise(text,text,int)', 'edu_my_praise(text)', 'edu_weekly_class_totals(text,text)', 'edu_bank_put(text,text,int,text,jsonb)', 'edu_bank_for_me(text)', 'edu_notice_post(text,text,int,text,text)', 'edu_notice_for_me(text)', 'edu_month_mvp(text,text)'
+    'edu_teacher_clear_nickname(text,text)', 'edu_send_praise(text,text,int)', 'edu_my_praise(text)', 'edu_weekly_class_totals(text,text)', 'edu_bank_put(text,text,int,text,jsonb)', 'edu_bank_for_me(text)', 'edu_notice_post(text,text,int,text,text)', 'edu_notice_for_me(text)', 'edu_month_mvp(text,text)', 'edu_heartbeat(text)'
   ] loop
     execute format('revoke execute on function public.%s from public', fn);
     if exists (select 1 from pg_roles where rolname = 'anon') then

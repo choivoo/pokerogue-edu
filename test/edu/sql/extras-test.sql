@@ -131,6 +131,65 @@ update public.scores set points = points + 500 where uid = current_setting('t.ub
 select pg_temp.check('점수가 오른 학생이 1반 MVP 가 된다', (select public.edu_month_mvp('T:1')::jsonb -> 'rows' -> 0 ->> 'student_no') = '2');
 -- #endregion
 
+-- #region 접속 현황(관리자)
+select pg_temp.check('신호가 없으면 접속자가 없다', (select count(*) from public.edu_admin_online()) = 0);
+select pg_temp.check('열쇠가 틀리면 신호를 거절한다', (select public.edu_heartbeat('nope')::jsonb ->> 'error') = 'session not found');
+select pg_temp.check('학생이 신호를 보낸다', (select public.edu_heartbeat(current_setting('t.b'))::jsonb ->> 'ok') = 'true');
+select pg_temp.check('  → 접속자 1명(학생나, 학교·반·번호 포함)', (select count(*) from public.edu_admin_online()) = 1
+  and (select username from public.edu_admin_online()) = '학생나'
+  and (select student_no from public.edu_admin_online()) = '2'
+  and (select school from public.edu_admin_online()) = '시험초');
+select pg_temp.check('  → 몇 초 전인지 나온다(0~5초)', (select seconds_ago from public.edu_admin_online()) between 0 and 5);
+select public.edu_heartbeat(current_setting('t.c'));
+select pg_temp.check('두 번째 학생도 잡힌다(2명, 최근 순서)', (select count(*) from public.edu_admin_online()) = 2
+  and (select username from public.edu_admin_online() limit 1) = '학생다');
+select pg_temp.check('요약 숫자: 3분 안 2명, 전체 계정 수 포함', (select public.edu_admin_stats()::jsonb ->> 'online_3min') = '2'
+  and (select (public.edu_admin_stats()::jsonb ->> 'total_users')::int) >= 3);
+-- 시간이 지난 것처럼 만들어 본다
+update public.edu_users set last_seen_at = now() - interval '5 minutes' where username_key = '학생나';
+select pg_temp.check('5분 전 신호는 3분 기준에서 빠지고 10분 기준에서는 보인다', (select count(*) from public.edu_admin_online(3)) = 1 and (select count(*) from public.edu_admin_online(10)) = 2);
+select pg_temp.check('요약: 3분 1명 · 10분 2명 · 24시간 2명', (select public.edu_admin_stats()::jsonb ->> 'online_3min') = '1'
+  and (select public.edu_admin_stats()::jsonb ->> 'online_10min') = '2' and (select public.edu_admin_stats()::jsonb ->> 'active_24h') = '2');
+update public.edu_users set last_seen_at = now() - interval '30 minutes' where username_key = '학생나';
+select pg_temp.check('분 수는 1~1440 으로 보정된다(0, 음수, 너무 큰 값도 오류 없이)', (select count(*) from public.edu_admin_online(0)) >= 0 and (select count(*) from public.edu_admin_online(-5)) >= 0 and (select count(*) from public.edu_admin_online(999999)) = 2 and (select count(*) from public.edu_admin_online(null)) >= 0);
+-- 30초 제한: 방금 보낸 신호는 다시 보내도 시각이 바뀌지 않는다
+select public.edu_heartbeat(current_setting('t.c'));
+create temp table hb as select last_seen_at as t1 from public.edu_users where username_key = '학생다';
+select public.edu_heartbeat(current_setting('t.c'));
+select pg_temp.check('30초 안에 또 보내도 시각을 바꾸지 않는다(부하 방지)', (select last_seen_at from public.edu_users where username_key = '학생다') = (select t1 from hb));
+-- 권한: 학생(anon)·로그인 사용자(authenticated)는 관리자 함수를 부를 수 없다
+do $$
+declare ok_anon boolean := true; ok_auth boolean := true;
+begin
+  begin
+    set local role anon;
+    perform * from public.edu_admin_online();
+  exception when insufficient_privilege then ok_anon := false;
+  end;
+  reset role;
+  begin
+    set local role authenticated;
+    perform public.edu_admin_stats();
+  exception when insufficient_privilege then ok_auth := false;
+  end;
+  reset role;
+  if ok_anon or ok_auth then
+    raise exception 'FAIL: 관리자 함수를 학생 권한으로 부를 수 있다 (anon=%, authenticated=%)', ok_anon, ok_auth;
+  end if;
+  raise notice 'ok  - 관리자 함수는 anon · authenticated 가 부를 수 없다';
+end $$;
+do $$
+declare ok boolean := false;
+begin
+  set local role anon;
+  perform public.edu_heartbeat('x');   -- 학생용 신호 함수는 anon 이 불러야 한다
+  ok := true;
+  reset role;
+  if not ok then raise exception 'FAIL: heartbeat 를 anon 이 못 부른다'; end if;
+  raise notice 'ok  - heartbeat 는 anon 이 부를 수 있다';
+end $$;
+-- #endregion
+
 -- #region 계정 삭제
 select pg_temp.check('비밀번호가 틀리면 삭제하지 않는다', (select public.edu_delete_account(current_setting('t.a'), 'wrong1')::jsonb ->> 'error') = 'password doesn''t match');
 select pg_temp.check('  → 계정이 남아 있다', exists (select 1 from public.edu_users where username_key = '학생가'));

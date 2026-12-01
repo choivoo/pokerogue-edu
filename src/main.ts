@@ -9,6 +9,7 @@ import { maybeShowDiagnostics } from "#app/edu/diagnose";
 import { installErrorCollector } from "#app/edu/infra/errors";
 import { isEnabled } from "#app/edu/infra/flags";
 import { runMigrations } from "#app/edu/infra/migrate";
+import { startPresence } from "#app/edu/server/presence";
 import { installSharedPc } from "#app/edu/tools/misc";
 import { enableTouchControlsOnQuadrupleTap, isMobile, preventDoubleTapZoom } from "#app/touch-controls";
 import { isBeta, isDev } from "#constants/app-constants";
@@ -32,6 +33,10 @@ try {
 }
 startRestTimer();
 installSharedPc(() => loggedInUser?.username);
+if (isEnabled("presence")) {
+  // 관리자가 동시 접속자를 볼 수 있게 1분마다 "접속 중" 신호 (로그인 전·서버 없음이면 아무것도 보내지 않는다)
+  startPresence();
+}
 if (isEnabled("errorCollector")) {
   installErrorCollector();
 }
