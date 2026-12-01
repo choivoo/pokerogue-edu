@@ -193,4 +193,19 @@ describe("학습 리포트 화면", () => {
       document.cookie = `${SESSION_ID_COOKIE_NAME}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
     }
   });
+  it("놀이터 버튼들(구구단·짝 맞추기·영어 말하기·반 대항전·복습 쉬는 날)과 상점 동작", () => {
+    localStorage.setItem("pkr_edu_wallet:u", JSON.stringify({ points: 25 }));
+    showReport({ username: "u" });
+    for (const label of ["구구단 레이스", "짝 맞추기", "영어 말하기", "반 대항전"]) {
+      expect(btn(label), label).toBeTruthy();
+    }
+    btn("반 대항전").click(); // 학습 설정이 없으면 안내만
+    expect(text()).toContain("먼저 학습 설정을 저장해 주세요");
+    btn("복습 쉬는 날").click();
+    expect(text()).toContain("푹 쉬어요");
+    expect(btn("오늘은 복습 쉬는 날")).toBeTruthy();
+    btn("오늘은 복습 쉬는 날").click();
+    expect(text()).toContain("이미 복습 쉬는 날");
+    expect(JSON.parse(localStorage.getItem("pkr_edu_wallet:u") ?? "{}").points).toBe(5);
+  });
 });

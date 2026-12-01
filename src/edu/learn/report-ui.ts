@@ -8,6 +8,7 @@ import { guardianReport, toCsv } from "#app/edu/care/care";
 import { loadLimit, nextLimit, saveLimit } from "#app/edu/care/rest-timer";
 import { buyRetry, isDoneToday, runDaily } from "#app/edu/extra/daily";
 import { attendanceStreak, streakDayBonus, titleFor } from "#app/edu/game/rules";
+import { buySkipReview, isReviewSkipped } from "#app/edu/game/shop";
 import { loadWallet, RETRY_COST } from "#app/edu/game/wallet";
 import { makeBackup, parseBackup } from "#app/edu/infra/backup";
 import { assessRecent } from "#app/edu/infra/cheat";
@@ -17,8 +18,12 @@ import { growthChart, kindChart } from "#app/edu/learn/charts";
 import { loadAttempts } from "#app/edu/learn/history";
 import { buildReviewQueue, dueNow } from "#app/edu/learn/review";
 import { recommendGrade, weekProgress } from "#app/edu/learn/tuning";
+import { loadBest, runRace } from "#app/edu/minigame/gugu";
+import { showMemory } from "#app/edu/minigame/memory";
+import { showSpeaking } from "#app/edu/minigame/speaking";
 import { type LearnerProfile, loadProfile, setActiveProfile } from "#app/edu/profile";
 import { deleteAccount, myPraise } from "#app/edu/server/extras-api";
+import { showContest } from "#app/edu/social/contest-ui";
 import { SAFE_PHRASES } from "#app/edu/social/social";
 import { loadStats, saveStats } from "#app/edu/stats";
 import { showClassView } from "#app/edu/teacher/class-ui";
@@ -238,6 +243,53 @@ export function showReport(opts: { username: string; now?: number }): void {
     }
     void showClassView({ profile: profileNow });
   });
+  // 놀이터: 미니게임 · 말하기 · 반 대항전 · 상점
+  const guguBtn = el("button", { class: "ghost", text: "구구단 레이스", attrs: { type: "button" } });
+  guguBtn.addEventListener("click", async () => {
+    root.style.display = "none";
+    const r = await runRace({ username });
+    root.style.display = "";
+    setMsg(
+      `구구단 레이스 끝! ${r.seconds}초, 틀린 횟수 ${r.misses}번 → 점수 ${r.score}${r.newRecord ? " (새 기록!)" : ` (최고 ${loadBest(username)?.score})`}`,
+    );
+  });
+  const memoryBtn = el("button", { class: "ghost", text: "짝 맞추기", attrs: { type: "button" } });
+  memoryBtn.addEventListener("click", async () => {
+    root.style.display = "none";
+    const r = await showMemory({ username });
+    root.style.display = "";
+    setMsg(`짝 맞추기: ${r.moves}번 뒤집었어요 (최고 ${r.best || "-"}번)`);
+  });
+  const speakBtn2 = el("button", { class: "ghost", text: "영어 말하기", attrs: { type: "button" } });
+  speakBtn2.addEventListener("click", async () => {
+    root.style.display = "none";
+    const stars = await showSpeaking();
+    root.style.display = "";
+    setMsg(`영어 말하기에서 별 ${stars}개를 모았어요!`);
+  });
+  const contestBtn = el("button", { class: "ghost", text: "반 대항전", attrs: { type: "button" } });
+  contestBtn.addEventListener("click", () => {
+    if (!profileNow) {
+      setMsg("먼저 학습 설정을 저장해 주세요.", false);
+      return;
+    }
+    void showContest({ profile: profileNow });
+  });
+  const skipBtn = el("button", { class: "ghost", text: "", attrs: { type: "button" } });
+  const skipLabel = () => (isReviewSkipped(username, now) ? "오늘은 복습 쉬는 날 ✔" : "복습 쉬는 날 (20점)");
+  skipBtn.textContent = skipLabel();
+  skipBtn.addEventListener("click", () => {
+    const r = buySkipReview(username, now);
+    skipBtn.textContent = skipLabel();
+    setMsg(
+      r === "ok"
+        ? "오늘은 복습 문제를 내지 않아요. 푹 쉬어요!"
+        : r === "already"
+          ? "오늘은 이미 복습 쉬는 날이에요."
+          : "학습 포인트가 모자라요.",
+      r === "ok",
+    );
+  });
   let limit = loadLimit();
   const limitBtn = el("button", { class: "ghost", text: "", attrs: { type: "button" } });
   const limitLabel = () => (limit === 0 ? "쉬는 알림 꺼짐" : `쉬는 알림 ${limit}분`);
@@ -352,6 +404,8 @@ export function showReport(opts: { username: string; now?: number }): void {
   const a11yRow = el("div", { class: "ek-row grow" }, fontBtn, contrastBtn, readBtn, limitBtn);
   const shareRow = el("div", { class: "ek-row grow" }, csvBtn, guardianBtn);
   const playRow = el("div", { class: "ek-row grow" }, dailyBtn, retryBtn, classBtn);
+  const funRow = el("div", { class: "ek-row grow" }, guguBtn, memoryBtn, speakBtn2, contestBtn, skipBtn);
+  funRow.style.marginTop = "calc(8 * var(--s))";
   playRow.style.marginTop = "calc(8 * var(--s))";
   shareRow.style.marginTop = "calc(8 * var(--s))";
   a11yRow.style.marginTop = "calc(8 * var(--s))";
@@ -359,6 +413,7 @@ export function showReport(opts: { username: string; now?: number }): void {
   card.append(
     praiseBox,
     playRow,
+    funRow,
     a11yRow,
     shareRow,
     guardianBox,

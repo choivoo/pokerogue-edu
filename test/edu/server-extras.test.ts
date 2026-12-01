@@ -9,6 +9,7 @@ import {
   praiseError,
   sendPraise,
   teacherClasses,
+  weeklyTotals,
 } from "#app/edu/server/extras-api";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -70,5 +71,19 @@ describe("추가 서버 호출 (extras-api)", () => {
     expect(isUuid("11111111-1111-1111-1111-111111111111")).toBe(true);
     expect(isUuid("abc")).toBe(false);
     expect(praiseError("whatever")).toContain("다시");
+  });
+  it("주간 반 점수: 열쇠 없이 학교 코드만 보내고, 서버가 없으면 no server", async () => {
+    backend.fetch = reply({
+      week: "2026-W49",
+      rows: [{ grade: 4, class_name: "1", points: 10, students: 1, average: 10 }],
+    });
+    const r = await weeklyTotals("S:1");
+    expect(r.ok).toBe(true);
+    expect(r.data?.rows[0].average).toBe(10);
+    const [url, init] = (backend.fetch as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
+    expect(url).toContain("edu_weekly_class_totals");
+    expect(JSON.parse(init.body as string)).toEqual({ p_school_code: "S:1" });
+    backend.url = () => "";
+    expect(await weeklyTotals("S:1")).toMatchObject({ ok: false, error: "no server" });
   });
 });
