@@ -42,7 +42,7 @@ select pg_temp.check('혜택 배율은 안전 범위(1~3)', (select bool_and(exp
 -- #endregion
 
 -- #region 기본은 꺼짐 · 상태
-select pg_temp.check('기본값은 꺼짐', not (select enabled from public.edu_event_config));
+select pg_temp.check('꺼 둔 상태에서는 꺼짐', not (select enabled from public.edu_event_config));
 select pg_temp.check('꺼져 있으면 진행 시간에도 idle', (select public.edu_event_state(current_setting('t.stu'), timestamptz '2026-12-02 03:30+00') ->> 'phase') = 'idle');
 select pg_temp.check('꺼져 있으면 혜택 없음', (select public.edu_event_state(current_setting('t.stu'), timestamptz '2026-12-02 03:30+00') -> 'buffs') = '{}'::jsonb);
 select pg_temp.check('열쇠가 틀리면 거절', (select public.edu_event_state('nope') ->> 'error') = 'login required');
