@@ -6,6 +6,7 @@
 
 import { SESSION_ID_COOKIE_NAME } from "#app/constants";
 import { BackendError, isBackendOnline, rpc } from "#app/edu/backend";
+import { resolveSubject } from "#app/edu/infra/conflict";
 import { adoptProfile, DEFAULT_PROFILE, type LearnerProfile, loadProfile, profileHooks } from "#app/edu/profile";
 import { SUBJECTS } from "#app/edu/question";
 import { flushQueue, pendingPoints } from "#app/edu/ranking";
@@ -47,12 +48,7 @@ export function applyAccountData(username: string, data: AccountData): void {
     if (!row) {
       continue;
     }
-    const s = stats[subject];
-    s.points = row.points + pendingPoints(username, subject);
-    s.solved = Math.max(s.solved, row.solved);
-    s.perfect = Math.max(s.perfect, row.perfect ?? 0);
-    s.bestWave = Math.max(s.bestWave, row.best_wave);
-    s.bestStreak = Math.max(s.bestStreak, row.best_streak);
+    stats[subject] = resolveSubject(stats[subject], row, pendingPoints(username, subject));
   }
   saveStats(username, stats);
   // 인터넷이 안 되어 못 올렸던 점수가 있으면 이어서 올린다

@@ -1,5 +1,5 @@
 """공식 사이트에 쓸 게임 에셋(배경 장면, 포켓몬 그림)을 assets/ 에서 뽑아 site/media/ 에 만든다.
-게임 안에 이미 들어 있는 원본 에셋만 쓴다. (사용법: python3 scripts/site/extract-assets.py)"""
+게임 안에 이미 들어 있는 원본 에셋만 쓴다. (사용법: python3 scripts/site/extract_assets.py)"""
 import json
 import os
 from PIL import Image
