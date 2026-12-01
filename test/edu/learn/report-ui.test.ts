@@ -184,9 +184,11 @@ describe("학습 리포트 화면", () => {
       btn("비밀번호 입력 후").click();
       await vi.waitFor(() => expect(text()).toContain("서버 계정과 랭킹 기록을 모두 지웠어요"));
       expect(loadAttempts("u")).toHaveLength(0);
-      const body = JSON.parse(
-        ((backend.fetch as ReturnType<typeof vi.fn>).mock.calls.at(-1)![1] as RequestInit).body as string,
-      );
+      // (다른 시험 파일이 남긴 협동 폴링이 섞일 수 있어서 마지막 호출이 아니라 이 함수의 호출을 찾는다)
+      const del = (backend.fetch as ReturnType<typeof vi.fn>).mock.calls.find(c =>
+        String(c[0]).endsWith("/rpc/edu_delete_account"),
+      )!;
+      const body = JSON.parse((del[1] as RequestInit).body as string);
       expect(body).toEqual({ p_token: "tok", p_password: "pw1234" });
     } finally {
       Object.assign(backend, real);

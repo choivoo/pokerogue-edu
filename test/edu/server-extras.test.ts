@@ -25,13 +25,19 @@ describe("추가 서버 호출 (extras-api)", () => {
     Object.assign(backend, real);
     document.cookie = `${SESSION_ID_COOKIE_NAME}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
   });
+  /** 다른 시험 파일이 남긴 협동 폴링(edu_coop_*)이 같은 fetch 로 섞일 수 있어서, 협동 호출은 빼고 본다 */
+  const mine = () =>
+    (backend.fetch as ReturnType<typeof vi.fn>).mock.calls.filter(c => !String(c[0]).includes("/rpc/edu_coop_")) as [
+      string,
+      RequestInit,
+    ][];
   const reply = (body: unknown, ok = true) =>
     vi.fn().mockResolvedValue({ ok, status: ok ? 200 : 500, json: async () => body });
 
   it("열쇠와 인자를 올바른 함수 이름으로 보낸다", async () => {
     backend.fetch = reply({ ok: true });
     await deleteAccount("pw1234");
-    const [url, init] = (backend.fetch as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
+    const [url, init] = mine()[0];
     expect(url).toBe("https://example.supabase.co/rest/v1/rpc/edu_delete_account");
     expect(JSON.parse(init.body as string)).toEqual({ p_token: "tok123", p_password: "pw1234" });
   });
@@ -40,9 +46,7 @@ describe("추가 서버 호출 (extras-api)", () => {
     const p = { ...DEFAULT_PROFILE, grade: 4, className: " 1 ", school: { code: "S:1", name: "시험초", region: "x" } };
     await classReport(p);
     await sendPraise("u", 3);
-    const bodies = (backend.fetch as ReturnType<typeof vi.fn>).mock.calls.map(c =>
-      JSON.parse((c[1] as RequestInit).body as string),
-    );
+    const bodies = mine().map(c => JSON.parse(c[1].body as string));
     expect(bodies[0]).toEqual({ p_token: "tok123", p_school_code: "S:1", p_grade: 4, p_class_name: "1" });
     expect(bodies[1]).toEqual({ p_token: "tok123", p_to_uid: "u", p_phrase: 3 });
     expect((await teacherClasses()).ok).toBe(true);
@@ -65,7 +69,7 @@ describe("추가 서버 호출 (extras-api)", () => {
     backend.url = () => "https://example.supabase.co";
     document.cookie = `${SESSION_ID_COOKIE_NAME}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`;
     expect(await deleteAccount("x")).toMatchObject({ ok: false, error: "session not found" });
-    expect(backend.fetch).not.toHaveBeenCalled();
+    expect(mine()).toHaveLength(0);
   });
   it("uuid 검사와 오류 문구", () => {
     expect(isUuid("11111111-1111-1111-1111-111111111111")).toBe(true);
@@ -80,7 +84,7 @@ describe("추가 서버 호출 (extras-api)", () => {
     const r = await weeklyTotals("S:1");
     expect(r.ok).toBe(true);
     expect(r.data?.rows[0].average).toBe(10);
-    const [url, init] = (backend.fetch as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
+    const [url, init] = mine()[0];
     expect(url).toContain("edu_weekly_class_totals");
     expect(JSON.parse(init.body as string)).toEqual({ p_school_code: "S:1" });
     backend.url = () => "";
