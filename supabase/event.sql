@@ -132,10 +132,21 @@ returns table (gift_id text, open_sec int, reward text, amount int) language sql
     ('o1', 600,  'money', 1000),
     ('o2', 2700, 'ball', 5),
     ('o3', 3600, 'money', 2000),
-    ('o4', 4500, 'money', 3000)
+    ('o4', 4500, 'money', 3000),
+    ('o5', 1500, 'ball', 10),
+    ('o6', 3000, 'money', 3000)
   ) g(gift_id, open_sec, reward, amount) where p_kind = 'official'
   union all
   select * from (values ('t1', 25, 'money', 300)) g(gift_id, open_sec, reward, amount) where p_kind = 'test'
+$$;
+
+-- 룰렛(o1)·잭팟(o6)은 서버가 계정·선물마다 정해진 값으로 뽑는다 (무료 보상, 같은 요청은 항상 같은 결과)
+create or replace function public.edu_event_gift_amount(p_run text, p_uid uuid, p_gift text, p_base int) returns int
+language sql immutable as $$
+  select case p_gift
+    when 'o1' then (array[500, 1000, 1500, 2000, 3000])[abs(hashtext(p_run || p_uid::text || p_gift)) % 5 + 1]
+    when 'o6' then (array[3000, 5000, 8000])[abs(hashtext(p_run || p_uid::text || p_gift)) % 3 + 1]
+    else p_base end
 $$;
 -- #endregion
 
@@ -288,7 +299,8 @@ begin
   if v_n = 0 then
     return jsonb_build_object('ok', true, 'already', true, 'reward', v_g.reward, 'amount', 0);
   end if;
-  return jsonb_build_object('ok', true, 'already', false, 'reward', v_g.reward, 'amount', v_g.amount);
+  return jsonb_build_object('ok', true, 'already', false, 'reward', v_g.reward,
+    'amount', public.edu_event_gift_amount(p_run_key, v_uid, p_gift, v_g.amount));
 end $$;
 -- #endregion
 

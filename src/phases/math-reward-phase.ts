@@ -156,7 +156,7 @@ export class MathRewardPhase extends BattlePhase {
       this.fixed
       ?? drawRewards(isWheel ? 8 : 3, {
         wave,
-        luck: this.luck,
+        luck: this.luck + (eventBuff("luck") - 1),
         minRarity: this.mode === "jackpot" ? ModifierTier.ULTRA : ModifierTier.COMMON,
         usable: d => isRewardUsable(d, party),
         // 협동: 두 기기가 같은 목록을 뽑도록 씨앗으로 뽑는다
